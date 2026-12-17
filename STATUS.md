@@ -32,10 +32,14 @@ Done:
 
 Not done yet:
 
+- **Art was dropped on purpose.** `Content/Art`, `Content/Animations`
+  and `Content/Branding` are removed; the owner is authoring the sprites,
+  flipbooks and icon by hand. `Content/Input` (controls) and
+  `Content/Maps/L_Eyesore` are kept so the project still starts.
 - Everything below is written but **not compiled or regenerated yet** -
-  the editor was open while it was authored. When it is closed: rerun
-  `Tools/gen_assets.py` (adds `IA_Dance*`), `Tools/build_level.py` (adds
-  the boss), rebuild, then run.
+  the editor was open while it was authored. Do not rerun
+  `Tools/gen_assets.py` or `Tools/build_level.py`: they recreate the
+  dropped art and overwrite the level.
 - Race segment: pseudo-3D road, car, traffic, steering (`SEyesoreRace`).
 - Dance segment: DDR lanes, random beat map, three looks (`SEyesoreDance`).
 - Boss: actor with 300 HP and three phases, health bar (`SEyesoreBossBar`),
