@@ -1,7 +1,17 @@
 #include "EyesoreRace.h"
 
 #include "Rendering/SlateDrawElement.h"
+#include "Styling/CoreStyle.h"
 #include "Styling/SlateBrush.h"
+
+namespace
+{
+	// A white 1x1 brush tinted per call: the cheap way to fill a rect.
+	const FSlateBrush* SolidBrush()
+	{
+		return FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+	}
+}
 
 namespace
 {
@@ -33,10 +43,10 @@ int32 SEyesoreRace::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	// night sky and the ground beyond the road
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(0.f, 0.f), FVector2D(W, Horizon)),
-		FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.03f, 0.03f, 0.09f));
+		SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.03f, 0.03f, 0.09f));
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(0.f, Horizon), FVector2D(W, H - Horizon)),
-		FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.05f, 0.06f, 0.11f));
+		SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.05f, 0.06f, 0.11f));
 
 	// The road leans with the player: it is a stack of bands whose
 	// width follows the perspective curve, and the whole stack shifts.
@@ -59,7 +69,7 @@ int32 SEyesoreRace::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 		FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 			AllottedGeometry.ToPaintGeometry(FVector2D(CenterX - w * 0.5f, y0),
 				FVector2D(w, y1 - y0 + 1.f)),
-			FSlateBoxBrush(), ESlateDrawEffect::None, Col);
+			SolidBrush(), ESlateDrawEffect::None, Col);
 	}
 
 	// Traffic: z in 0..1 (0 = at the player, 1 = at the horizon).
@@ -79,7 +89,7 @@ int32 SEyesoreRace::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 
 		FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 			AllottedGeometry.ToPaintGeometry(FVector2D(x, y - ch), FVector2D(cw, ch)),
-			FSlateBoxBrush(), ESlateDrawEffect::None, Col);
+			SolidBrush(), ESlateDrawEffect::None, Col);
 	}
 
 	// The player's car, bottom centre.
@@ -90,23 +100,23 @@ int32 SEyesoreRace::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(CarXpx, CarY), FVector2D(CarW, CarH)),
-		FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.95f, 0.35f, 0.60f));
+		SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.95f, 0.35f, 0.60f));
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(CarXpx + 18.f, CarY + 16.f), FVector2D(CarW - 36.f, 28.f)),
-		FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.20f, 0.90f, 0.95f));
+		SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.20f, 0.90f, 0.95f));
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(CarXpx + 8.f, CarY + CarH - 12.f), FVector2D(26.f, 12.f)),
-		FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.25f, 0.28f, 0.38f));
+		SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.25f, 0.28f, 0.38f));
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(CarXpx + CarW - 34.f, CarY + CarH - 12.f), FVector2D(26.f, 12.f)),
-		FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.25f, 0.28f, 0.38f));
+		SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.25f, 0.28f, 0.38f));
 
 	// Speed lines when flat out.
 	if (Speed > 0.75f)
 	{
 		FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 			AllottedGeometry.ToPaintGeometry(FVector2D(0.f, CarY - 40.f), FVector2D(W, 2.f)),
-			FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.20f, 0.90f, 0.95f, 0.5f));
+			SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.20f, 0.90f, 0.95f, 0.5f));
 	}
 
 	return SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);

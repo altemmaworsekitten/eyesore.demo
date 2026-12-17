@@ -2,17 +2,16 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "EyesoreDance.h"
 #include "EyesorePlayerController.generated.h"
 
 class SEyesoreMenu;
 class SEyesoreCutscene;
 class SEyesoreRace;
-class SEyesoreDance;
 class SEyesoreBossBar;
 class AEyesoreBoss;
 class UInputAction;
 struct FInputActionValue;
-struct FDanceNote;
 
 UCLASS()
 class EYESORE_API AEyesorePlayerController : public APlayerController
@@ -26,6 +25,14 @@ public:
 	// EndCutscene. Used by the intro and by the boss segment.
 	void ShowCutscene(const FText& Text);
 
+	// Segment entry points, called by the game mode when a trigger fires.
+	void StartRace();
+	void EndRace();
+	void StartDance();
+	void EndDance();
+	void StartBoss();
+	void EndBoss();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -36,17 +43,8 @@ protected:
 	void QuitGame();
 
 	// Race segment: the controller owns the simulation, the widget paints.
-	void StartRace();
-	void EndRace();
 	void RaceMove(const FInputActionValue& Value);
 
-	// Dance segment: beat map, score and the three looks.
-	void StartDance();
-	void EndDance();
-
-	// Boss segment: the bar follows the actor placed on the level.
-	void StartBoss();
-	void EndBoss();
 	void HitDance(int32 Dir);
 	void HitLeft() { HitDance(0); }
 	void HitDown() { HitDance(1); }

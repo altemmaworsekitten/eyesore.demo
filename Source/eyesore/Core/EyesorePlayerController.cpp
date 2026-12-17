@@ -5,6 +5,7 @@
 #include "InputAction.h"
 #include "EyesoreCutscene.h"
 #include "EyesoreDance.h"
+#include "EyesoreHero.h"
 #include "EyesoreBossBar.h"
 #include "EyesoreMenu.h"
 #include "EyesoreRace.h"
@@ -78,14 +79,30 @@ void AEyesorePlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 
-	// The race segment reuses the move axis for steering.
+	// The race reuses the move axis; the dance owns the arrow keys.
+	// The dance actions are authored by hand, so they may not exist yet.
 	if (UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent))
 	{
-		Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AEyesorePlayerController::RaceMove);
-		Input->BindAction(DanceLeftAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitLeft);
-		Input->BindAction(DanceDownAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitDown);
-		Input->BindAction(DanceUpAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitUp);
-		Input->BindAction(DanceRightAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitRight);
+		if (MoveAction)
+		{
+			Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AEyesorePlayerController::RaceMove);
+		}
+		if (DanceLeftAction)
+		{
+			Input->BindAction(DanceLeftAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitLeft);
+		}
+		if (DanceDownAction)
+		{
+			Input->BindAction(DanceDownAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitDown);
+		}
+		if (DanceUpAction)
+		{
+			Input->BindAction(DanceUpAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitUp);
+		}
+		if (DanceRightAction)
+		{
+			Input->BindAction(DanceRightAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitRight);
+		}
 	}
 }
 
@@ -165,7 +182,7 @@ void AEyesorePlayerController::Tick(float DeltaSeconds)
 	if (BossBar.IsValid() && Boss)
 	{
 		BossBar->SetHealth(Boss->GetHealthPercent());
-		if (!Boss->IsAlive())
+		if (Boss->GetHealthPercent() <= 0.0f)
 		{
 			EndBoss();
 			UE_LOG(LogTemp, Display, TEXT("[eyesore] boss: it stops"));
@@ -271,6 +288,10 @@ void AEyesorePlayerController::StartDance()
 	DanceRound = 0;
 	DanceScore = 0;
 	bDancing = true;
+	if (AEyesoreHero* Hero = Cast<AEyesoreHero>(GetPawn()))
+	{
+		Hero->SetControlEnabled(false);
+	}
 	StartRound();
 
 	SetInputMode(FInputModeGameOnly());
@@ -287,17 +308,27 @@ void AEyesorePlayerController::EndDance()
 	}
 	DanceWidget.Reset();
 
+	if (AEyesoreHero* Hero = Cast<AEyesoreHero>(GetPawn()))
+	{
+		Hero->SetControlEnabled(true);
+	}
+
 	SetInputMode(FInputModeGameOnly());
 	UE_LOG(LogTemp, Display, TEXT("[eyesore] dance: battle over, score %d"), DanceScore);
 }
 
 void AEyesorePlayerController::StartRace()
 {
+	// The controller keeps its input: the race steers on the move axis.
+	// Only the shell's own handlers are switched off.
 	APawn* Pawn = GetPawn();
 	if (Pawn)
 	{
 		Pawn->SetActorHiddenInGame(true);
-		DisableInput(this);
+		if (AEyesoreHero* Hero = Cast<AEyesoreHero>(Pawn))
+		{
+			Hero->SetControlEnabled(false);
+		}
 	}
 
 	bRacing = true;
@@ -334,7 +365,10 @@ void AEyesorePlayerController::EndRace()
 	if (Pawn)
 	{
 		Pawn->SetActorHiddenInGame(false);
-		EnableInput(this);
+		if (AEyesoreHero* Hero = Cast<AEyesoreHero>(Pawn))
+		{
+			Hero->SetControlEnabled(true);
+		}
 	}
 
 	SetInputMode(FInputModeGameOnly());

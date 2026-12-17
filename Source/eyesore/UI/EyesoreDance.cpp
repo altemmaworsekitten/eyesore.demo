@@ -7,6 +7,14 @@
 
 namespace
 {
+	const FSlateBrush* SolidBrush()
+	{
+		return FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+	}
+}
+
+namespace
+{
 	const int32 LaneCount = 4;
 	const float ApproachSeconds = 2.0f;   // a note appears this early
 
@@ -85,7 +93,7 @@ int32 SEyesoreDance::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	const FPaintGeometry Geo = AllottedGeometry.ToPaintGeometry();
 
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId, Geo,
-		FSlateBoxBrush(), ESlateDrawEffect::None, LookBackground(Round));
+		SolidBrush(), ESlateDrawEffect::None, LookBackground(Round));
 
 	const float LaneW = W * 0.12f;
 	const float LaneX0 = W * 0.5f - LaneW * 2.f;
@@ -97,7 +105,7 @@ int32 SEyesoreDance::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 			AllottedGeometry.ToPaintGeometry(FVector2D(LaneX0 + i * LaneW, LaneTop),
 				FVector2D(LaneW * 0.92f, LaneH)),
-			FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.08f, 0.09f, 0.15f));
+			SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.08f, 0.09f, 0.15f));
 	}
 
 	// target row

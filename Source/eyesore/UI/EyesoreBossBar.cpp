@@ -5,6 +5,14 @@
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateBrush.h"
 
+namespace
+{
+	const FSlateBrush* SolidBrush()
+	{
+		return FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+	}
+}
+
 void SEyesoreBossBar::Construct(const FArguments& InArgs)
 {
 	SetVisibility(EVisibility::Visible);
@@ -25,14 +33,14 @@ int32 SEyesoreBossBar::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(BarX, BarY), FVector2D(BarW, BarH)),
-		FSlateBoxBrush(), ESlateDrawEffect::None, FLinearColor(0.12f, 0.05f, 0.10f));
+		SolidBrush(), ESlateDrawEffect::None, FLinearColor(0.12f, 0.05f, 0.10f));
 
 	const FLinearColor Fill = (HealthPercent > 0.33f)
 		? FLinearColor(0.95f, 0.35f, 0.60f)
 		: FLinearColor(0.95f, 0.15f, 0.20f);
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(BarX, BarY), FVector2D(BarW * HealthPercent, BarH)),
-		FSlateBoxBrush(), ESlateDrawEffect::None, Fill);
+		SolidBrush(), ESlateDrawEffect::None, Fill);
 
 	FSlateDrawElement::MakeText(OutDrawElements, LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2D(BarX, BarY - 34.f), FVector2D(BarW, 24.f)),

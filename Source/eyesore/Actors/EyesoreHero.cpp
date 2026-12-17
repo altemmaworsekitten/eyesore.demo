@@ -163,7 +163,7 @@ void AEyesoreHero::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 
 void AEyesoreHero::Move(const FInputActionValue& Value)
 {
-	if (bIsDead)
+	if (bIsDead || !bControlEnabled)
 	{
 		return;
 	}
@@ -180,7 +180,7 @@ void AEyesoreHero::Move(const FInputActionValue& Value)
 
 void AEyesoreHero::StartJump()
 {
-	if (bIsDead)
+	if (bIsDead || !bControlEnabled)
 	{
 		return;
 	}
@@ -200,7 +200,10 @@ void AEyesoreHero::StopJump()
 
 void AEyesoreHero::StartFastFall()
 {
-	bWantsFastFall = true;
+	if (bControlEnabled)
+	{
+		bWantsFastFall = true;
+	}
 }
 
 void AEyesoreHero::StopFastFall()
@@ -300,7 +303,7 @@ void AEyesoreHero::UpdateFacing(float Horizontal)
 
 void AEyesoreHero::Slash()
 {
-	if (bIsDead || bIsSlashing)
+	if (bIsDead || bIsSlashing || !bControlEnabled)
 	{
 		return;
 	}

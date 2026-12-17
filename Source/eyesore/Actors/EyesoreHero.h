@@ -45,6 +45,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Mood")
 	EEyesoreMood GetMood() const { return Mood; }
 
+	// The race and the dance own the input for a while; the run hands it
+	// back through the same flag.
+	UFUNCTION(BlueprintCallable, Category = "Input")
+	void SetControlEnabled(bool bEnabled) { bControlEnabled = bEnabled; }
+
+	UFUNCTION(BlueprintPure, Category = "Input")
+	bool IsControlEnabled() const { return bControlEnabled; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void PossessedBy(AController* NewController) override;
@@ -151,4 +159,6 @@ private:
 	bool bIsDead = false;
 
 	bool bIsSlashing = false;
+
+	bool bControlEnabled = true;
 };
