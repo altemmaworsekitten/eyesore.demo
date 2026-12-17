@@ -1,6 +1,7 @@
 #include "EyesorePlayerController.h"
 
 #include "Engine/GameViewportClient.h"
+#include "EyesoreCutscene.h"
 #include "EyesoreMenu.h"
 #include "Kismet/KismetSystemLibrary.h"
 
@@ -45,6 +46,39 @@ void AEyesorePlayerController::StartRun()
 	bShowMouseCursor = false;
 
 	UE_LOG(LogTemp, Display, TEXT("[eyesore] menu: run started"));
+
+	// The first slide: why she runs.
+	ShowCutscene(FText::FromString(TEXT(
+		"You wake on a floor that does not exist. The city hums. "
+		"You are a deranged android with a katana. Run.")));
+}
+
+void AEyesorePlayerController::ShowCutscene(const FText& Text)
+{
+	if (!GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+
+	Cutscene = SNew(SEyesoreCutscene);
+	Cutscene->SetText(Text);
+	Cutscene->SetOnDone(FSimpleDelegate::CreateUObject(this, &AEyesorePlayerController::EndCutscene));
+	GEngine->GameViewport->AddViewportWidgetContent(Cutscene.ToSharedRef());
+
+	SetInputMode(FInputModeUIOnly());
+	bShowMouseCursor = true;
+}
+
+void AEyesorePlayerController::EndCutscene()
+{
+	if (GEngine && GEngine->GameViewport && Cutscene.IsValid())
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(Cutscene.ToSharedRef());
+		Cutscene.Reset();
+	}
+
+	SetInputMode(FInputModeGameOnly());
+	bShowMouseCursor = false;
 }
 
 void AEyesorePlayerController::QuitGame()

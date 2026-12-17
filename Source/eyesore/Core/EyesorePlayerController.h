@@ -5,6 +5,7 @@
 #include "EyesorePlayerController.generated.h"
 
 class SEyesoreMenu;
+class SEyesoreCutscene;
 
 UCLASS()
 class EYESORE_API AEyesorePlayerController : public APlayerController
@@ -14,6 +15,10 @@ class EYESORE_API AEyesorePlayerController : public APlayerController
 public:
 	AEyesorePlayerController();
 
+	// Shows a full-screen story slide; NEXT hands control back through
+	// EndCutscene. Used by the intro and by the boss segment.
+	void ShowCutscene(const FText& Text);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -22,5 +27,8 @@ protected:
 	void QuitGame();
 
 private:
+	void EndCutscene();
+
 	TSharedPtr<SEyesoreMenu> Menu;
+	TSharedPtr<SEyesoreCutscene> Cutscene;
 };

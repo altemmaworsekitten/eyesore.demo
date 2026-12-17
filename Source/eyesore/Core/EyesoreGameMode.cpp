@@ -29,6 +29,15 @@ void AEyesoreGameMode::EnterSegment(EEyesoreSegment NewSegment)
 {
 	CurrentSegment = NewSegment;
 	UE_LOG(LogTemp, Display, TEXT("[eyesore] segment: %s"), *UEnum::GetValueAsString(NewSegment));
+
+	if (NewSegment == EEyesoreSegment::Boss)
+	{
+		if (AEyesorePlayerController* PC = GetWorld()->GetFirstPlayerController<AEyesorePlayerController>())
+		{
+			PC->ShowCutscene(FText::FromString(TEXT(
+				"The door at the end of the run is you. It has been waiting.")));
+		}
+	}
 }
 
 void AEyesoreGameMode::SetCheckpoint(FVector Point)
