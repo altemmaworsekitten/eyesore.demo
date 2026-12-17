@@ -57,6 +57,8 @@ protected:
 	void Move(const FInputActionValue& Value);
 	void StartJump();
 	void StopJump();
+	void StartFastFall();
+	void StopFastFall();
 
 	// --- visuals ---
 	void UpdateFacing(float Horizontal);
@@ -91,6 +93,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> JumpAction;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> FastFallAction;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Anim")
 	TObjectPtr<UPaperFlipbook> IdleFlipbook;
 
@@ -109,6 +114,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Mood", meta = (ClampMin = "0.0"))
 	float CoyoteTime = 0.12f;
 
+	// WASD: S while airborne pulls the shell down faster.
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = "0.0"))
+	float BaseGravityScale = 1.75f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Movement", meta = (ClampMin = "0.0"))
+	float FastFallGravityScale = 3.0f;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Ghosts")
 	int32 Ghosts = 0;
 
@@ -122,6 +134,8 @@ private:
 	// Homework: jump is still allowed for CoyoteTime seconds after
 	// walking off a ledge.
 	float CoyoteLeft = 0.f;
+
+	bool bWantsFastFall = false;
 
 	bool bIsDead = false;
 };

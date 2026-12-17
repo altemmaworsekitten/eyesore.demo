@@ -28,7 +28,7 @@ AMatokoHero::AMatokoHero()
 	Move->MaxWalkSpeed = 420.f;
 	Move->JumpZVelocity = 700.f;
 	Move->AirControl = 0.6f;
-	Move->GravityScale = 1.75f;
+	Move->GravityScale = BaseGravityScale;
 
 	bUseControllerRotationYaw = false;
 
@@ -67,6 +67,9 @@ AMatokoHero::AMatokoHero()
 
 	static ConstructorHelpers::FObjectFinder<UInputAction> JumpFinder(TEXT("/Game/Input/IA_Jump.IA_Jump"));
 	if (JumpFinder.Succeeded()) { JumpAction = JumpFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UInputAction> FastFallFinder(TEXT("/Game/Input/IA_FastFall.IA_FastFall"));
+	if (FastFallFinder.Succeeded()) { FastFallAction = FastFallFinder.Object; }
 
 	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> IdleFinder(TEXT("/Game/Flipbooks/FB_Matoko_Idle.FB_Matoko_Idle"));
 	if (IdleFinder.Succeeded()) { IdleFlipbook = IdleFinder.Object; }
@@ -139,6 +142,8 @@ void AMatokoHero::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
 		Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AMatokoHero::Move);
 		Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AMatokoHero::StartJump);
 		Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &AMatokoHero::StopJump);
+		Input->BindAction(FastFallAction, ETriggerEvent::Triggered, this, &AMatokoHero::StartFastFall);
+		Input->BindAction(FastFallAction, ETriggerEvent::Completed, this, &AMatokoHero::StopFastFall);
 	}
 }
 
@@ -179,11 +184,21 @@ void AMatokoHero::StopJump()
 	StopJumping();
 }
 
+void AMatokoHero::StartFastFall()
+{
+	bWantsFastFall = true;
+}
+
+void AMatokoHero::StopFastFall()
+{
+	bWantsFastFall = false;
+}
+
 void AMatokoHero::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	UCharacterMovementComponent* Move = GetCharacterMovement();
 	if (Move->IsFalling())
 	{
 		CoyoteLeft = FMath::Max(0.f, CoyoteLeft - DeltaSeconds);
@@ -191,6 +206,16 @@ void AMatokoHero::Tick(float DeltaSeconds)
 	else
 	{
 		CoyoteLeft = CoyoteTime;
+	}
+
+	// S held while airborne: the shell drops faster.
+	const float TargetGravity = (Move->IsFalling() && bWantsFastFall)
+		? FastFallGravityScale
+		: BaseGravityScale;
+	if (!FMath::IsNearlyEqual(Move->GravityScale, TargetGravity))
+	{
+		Move->GravityScale = TargetGravity;
+		UE_LOG(LogTemp, Display, TEXT("[matoko] gravity: %.2f"), TargetGravity);
 	}
 
 	UpdateAnimationState();
@@ -243,6 +268,9 @@ void AMatokoHero::PlayFlipbook(UPaperFlipbook* NewFlipbook, bool bLoop)
 	Flipbook->SetFlipbook(NewFlipbook);
 	Flipbook->SetLooping(bLoop);
 	Flipbook->PlayFromStart();
+
+	// One line per state change: the state machine's paper trail.
+	UE_LOG(LogTemp, Display, TEXT("[matoko] state: %s"), *NewFlipbook->GetName());
 }
 
 void AMatokoHero::UpdateFacing(float Horizontal)

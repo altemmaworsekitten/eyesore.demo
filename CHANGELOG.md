@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-17
+
+### Fixed
+
+- Enhanced Input never attached: a blank hand-rolled project hands the pawn a plain `UInputComponent`, so every `BindAction` was silently skipped and the hero ignored the keyboard. `Config/DefaultInput.ini` now pins `DefaultPlayerInputClass` / `DefaultInputComponentClass` to the Enhanced classes (template projects ship this file; ours is explicit).
+
+### Added
+
+- Full WASD: `W` and `↑` also jump; holding `S` or `↓` mid-air triples the gravity scale (fast fall).
+- Animation state machine now logs each state change (`[matoko] state: …`), and gravity switches log their scale.
+
+### Known issues
+
+- Live keyboard control is not confirmed yet: raw keys reach the controller and the context registers (`HasMappingContext = 1`), but `IA_Move` has not been observed triggering in a windowed session. The hunt continues in 0.1.2.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

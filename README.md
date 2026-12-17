@@ -8,10 +8,13 @@ A Paper2D dream prototype: the opening of *Ghost in the Shell* retold as an ENA-
 
 ## Controls
 
+Full WASD — every key does something:
+
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Walk left / right | `A` / `D` or `←` / `→` | Left stick (radial dead zone **0.2**) |
-| Jump | `Space` | Face button bottom (`A` on Xbox) |
+| Jump | `W`, `↑` or `Space` | Face button bottom (`A` on Xbox) |
+| Fast fall | hold `S` or `↓` mid-air | pull the stick down |
 
 ## The dream
 
@@ -52,8 +55,8 @@ Assets are generated, not hand-placed:
 | Pixels per unit (PPU) | 1 |
 | Hero sprite frame | 32×48 px, capsule 22×48 |
 | Max walk speed / jump | 420 / 700 |
-| Gravity scale | 1.75 |
 | Coyote time | 0.12 s |
+| Gravity scale (base / fast fall) | 1.75 / 3.0 |
 | Gamepad stick dead zone | 0.2 |
 
 ## Running
@@ -68,6 +71,21 @@ Engine/Build/BatchFiles/Linux/Build.sh matokoEditor Linux Development \
 # play
 Engine/Binaries/Linux/UnrealEditor "$PWD/matoko.uproject" -game -windowed
 ```
+
+### One pitfall worth remembering
+
+A blank hand-rolled project gets a plain `UInputComponent` for the pawn, so every Enhanced Input `BindAction` silently never attaches and the hero ignores the keyboard. The fix is two lines in `Config/DefaultInput.ini`:
+
+```ini
+DefaultPlayerInputClass=/Script/EnhancedInput.EnhancedPlayerInput
+DefaultInputComponentClass=/Script/EnhancedInput.EnhancedInputComponent
+```
+
+Template projects ship with this file; ours is explicit so the bug cannot come back.
+
+### Known issues
+
+Keyboard control is being debugged (0.1.2): keys reach the controller and the mapping context registers, but `IA_Move` has not been seen triggering live. The animation state log (`[matoko] state: …`) is the readout while hunting.
 
 ### Deviations from the practice guide
 

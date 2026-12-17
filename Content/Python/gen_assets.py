@@ -152,12 +152,22 @@ make_flipbook("FB_Guard_Walk", guard, fps=8)
 ok("flipbooks", lambda: "6 created")
 
 # ---- input ---------------------------------------------------------------
-ia_move = AT.create_asset("IA_Move", "/Game/Input", unreal.InputAction, None)
-ia_move.set_editor_property("value_type", unreal.InputActionValueType.AXIS2D)
-ia_jump = AT.create_asset("IA_Jump", "/Game/Input", unreal.InputAction, None)
-ia_jump.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+def create_or_load(name, cls):
+    # create_asset returns None when the asset already exists (unattended),
+    # so regenerate runs must load instead of create.
+    if EAL.does_asset_exist(f"/Game/Input/{name}"):
+        return unreal.load_asset(f"/Game/Input/{name}")
+    return AT.create_asset(name, "/Game/Input", cls, None)
 
-imc = AT.create_asset("IMC_Default", "/Game/Input", unreal.InputMappingContext, None)
+
+ia_move = create_or_load("IA_Move", unreal.InputAction)
+ia_move.set_editor_property("value_type", unreal.InputActionValueType.AXIS2D)
+ia_jump = create_or_load("IA_Jump", unreal.InputAction)
+ia_jump.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+ia_fastfall = create_or_load("IA_FastFall", unreal.InputAction)
+ia_fastfall.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+
+imc = create_or_load("IMC_Default", unreal.InputMappingContext)
 negate = unreal.InputModifierNegate()
 mappings = [
     mapping(ia_move, "D"),
@@ -169,22 +179,34 @@ mappings = [
     # homework: gamepad A button jumps
     mapping(ia_jump, "Space Bar"),
     mapping(ia_jump, "Gamepad_FaceButton_Bottom"),
+    # full WASD: W also jumps, S pulls the shell down mid-air
+    mapping(ia_jump, "W"),
+    mapping(ia_jump, "Up"),
+    mapping(ia_fastfall, "S"),
+    mapping(ia_fastfall, "Down"),
 ]
 imc.set_editor_property("mappings", mappings)
 EAL.save_loaded_asset(ia_move)
 EAL.save_loaded_asset(ia_jump)
+EAL.save_loaded_asset(ia_fastfall)
 EAL.save_loaded_asset(imc)
 back = imc.get_editor_property("mappings")
 ok("input", lambda: f"mappings={len(back)} move={unreal.InputActionValueType.AXIS2D == ia_move.get_editor_property('value_type')}")
 
 # ---- map -----------------------------------------------------------------
-if EAL.does_asset_exist("/Game/Maps/L_Probe"):
-    pass  # will delete after switching away from it
-unreal.EditorLevelLibrary.new_level("/Game/Maps/L_Matoko")
-ps = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(
-    unreal.PlayerStart, unreal.Vector(100, 0, 120), unreal.Rotator(0, 0, 0))
+map_path = "/Game/Maps/L_Matoko"
+if EAL.does_asset_exist(map_path):
+    unreal.EditorLevelLibrary.load_level(map_path)
+else:
+    unreal.EditorLevelLibrary.new_level(map_path)
+
+actors = unreal.EditorLevelLibrary.get_all_level_actors()
+if not any(a.get_class().get_name() == "PlayerStart" for a in actors):
+    unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(
+        unreal.PlayerStart, unreal.Vector(100, 0, 120), unreal.Rotator(0, 0, 0))
+
 unreal.EditorLevelLibrary.save_current_level()
-ok("map", lambda: f"PlayerStart={ps}")
+ok("map", lambda: f"level={unreal.EditorLevelLibrary.get_editor_world().get_path_name()}")
 
 if EAL.does_asset_exist("/Game/Maps/L_Probe"):
     EAL.delete_loaded_asset(unreal.load_asset("/Game/Maps/L_Probe"))
