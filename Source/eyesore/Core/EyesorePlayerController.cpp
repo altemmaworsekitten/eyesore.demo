@@ -1,14 +1,53 @@
 #include "EyesorePlayerController.h"
 
 #include "Engine/GameViewportClient.h"
+#include "EnhancedInputComponent.h"
+#include "InputAction.h"
 #include "EyesoreCutscene.h"
+#include "EyesoreDance.h"
+#include "EyesoreBossBar.h"
 #include "EyesoreMenu.h"
+#include "EyesoreRace.h"
+#include "EyesoreBoss.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+
+namespace
+{
+	FString LookNameFor(int32 Round)
+	{
+		switch (Round % 3)
+		{
+		case 1: return TEXT("VOID");
+		case 2: return TEXT("GLASS");
+		default: return TEXT("NEON");
+		}
+	}
+}
 
 AEyesorePlayerController::AEyesorePlayerController()
 {
 	// The menu owns the cursor until START hands it back to the run.
 	bShowMouseCursor = false;
+	PrimaryActorTick.bCanEverTick = true;
+
+	static ConstructorHelpers::FObjectFinder<UInputAction> MoveFinder(TEXT("/Game/Input/IA_Move.IA_Move"));
+	if (MoveFinder.Succeeded())
+	{
+		MoveAction = MoveFinder.Object;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UInputAction> DanceLeftFinder(TEXT("/Game/Input/IA_DanceLeft.IA_DanceLeft"));
+	if (DanceLeftFinder.Succeeded()) { DanceLeftAction = DanceLeftFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UInputAction> DanceDownFinder(TEXT("/Game/Input/IA_DanceDown.IA_DanceDown"));
+	if (DanceDownFinder.Succeeded()) { DanceDownAction = DanceDownFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UInputAction> DanceUpFinder(TEXT("/Game/Input/IA_DanceUp.IA_DanceUp"));
+	if (DanceUpFinder.Succeeded()) { DanceUpAction = DanceUpFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UInputAction> DanceRightFinder(TEXT("/Game/Input/IA_DanceRight.IA_DanceRight"));
+	if (DanceRightFinder.Succeeded()) { DanceRightAction = DanceRightFinder.Object; }
 }
 
 void AEyesorePlayerController::BeginPlay()
@@ -33,6 +72,273 @@ void AEyesorePlayerController::BeginPlay()
 	{
 		SetInputMode(FInputModeGameOnly());
 	}
+}
+
+void AEyesorePlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+
+	// The race segment reuses the move axis for steering.
+	if (UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent))
+	{
+		Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AEyesorePlayerController::RaceMove);
+		Input->BindAction(DanceLeftAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitLeft);
+		Input->BindAction(DanceDownAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitDown);
+		Input->BindAction(DanceUpAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitUp);
+		Input->BindAction(DanceRightAction, ETriggerEvent::Started, this, &AEyesorePlayerController::HitRight);
+	}
+}
+
+void AEyesorePlayerController::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (!bRacing)
+	{
+		return;
+	}
+
+	// Arcade model: the car ramps to full speed, distance is the clock.
+	RaceSpeed = FMath::Min(1.f, RaceSpeed + DeltaSeconds * 0.07f);
+	RaceDistance += RaceSpeed * DeltaSeconds * 1400.f;
+
+	for (FVector2D& Car : Traffic)
+	{
+		Car.Y -= RaceSpeed * DeltaSeconds * 0.60f;
+		if (Car.Y < 0.f)
+		{
+			Car.Y = 1.f;
+			Car.X = FMath::FRandRange(-1.f, 1.f);
+		}
+		if (Car.Y < 0.06f && FMath::Abs(Car.X - RaceX) < 0.28f)
+		{
+			RaceSpeed = 0.15f;
+			Car.Y = 1.f;
+			Car.X = FMath::FRandRange(-1.f, 1.f);
+			UE_LOG(LogTemp, Display, TEXT("[eyesore] race: clipped a car"));
+		}
+	}
+
+	if (RaceWidget.IsValid())
+	{
+		RaceWidget->SetState(RaceSpeed, RaceX, Traffic);
+	}
+
+	if (RaceDistance >= 3000.f)
+	{
+		EndRace();
+	}
+
+	if (bDancing)
+	{
+		DanceTime += DeltaSeconds;
+
+		for (int32 i = Notes.Num() - 1; i >= 0; --i)
+		{
+			if (Notes[i].Time < DanceTime - 0.30f)
+			{
+				Notes.RemoveAt(i);
+				UE_LOG(LogTemp, Display, TEXT("[eyesore] dance: miss"));
+			}
+		}
+
+		if (Notes.Num() == 0)
+		{
+			// round cleared - next look, or the battle is over
+			if (DanceRound >= 2)
+			{
+				EndDance();
+			}
+			else
+			{
+				++DanceRound;
+				StartRound();
+			}
+		}
+
+		if (DanceWidget.IsValid())
+		{
+			DanceWidget->SetState(Notes, DanceTime, DanceRound, DanceScore, LookNameFor(DanceRound));
+		}
+	}
+
+	if (BossBar.IsValid() && Boss)
+	{
+		BossBar->SetHealth(Boss->GetHealthPercent());
+		if (!Boss->IsAlive())
+		{
+			EndBoss();
+			UE_LOG(LogTemp, Display, TEXT("[eyesore] boss: it stops"));
+		}
+	}
+}
+
+void AEyesorePlayerController::StartBoss()
+{
+	TArray<AActor*> Found;
+	UGameplayStatics::GetAllActorsOfClass(this, AEyesoreBoss::StaticClass(), Found);
+	if (Found.Num() > 0)
+	{
+		Boss = Cast<AEyesoreBoss>(Found[0]);
+	}
+
+	if (GEngine && GEngine->GameViewport && Boss)
+	{
+		BossBar = SNew(SEyesoreBossBar);
+		GEngine->GameViewport->AddViewportWidgetContent(BossBar.ToSharedRef());
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] boss: it is waiting"));
+}
+
+void AEyesorePlayerController::EndBoss()
+{
+	Boss = nullptr;
+
+	if (GEngine && GEngine->GameViewport && BossBar.IsValid())
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(BossBar.ToSharedRef());
+	}
+	BossBar.Reset();
+}
+
+void AEyesorePlayerController::RaceMove(const FInputActionValue& Value)
+{
+	if (!bRacing)
+	{
+		return;
+	}
+
+	const float Axis = Value.Get<FVector2D>().X;
+	RaceX = FMath::Clamp(RaceX + Axis * GetWorld()->GetDeltaSeconds() * 1.5f, -1.f, 1.f);
+}
+
+void AEyesorePlayerController::StartRound()
+{
+	Notes.Reset();
+	for (int32 i = 0; i < 8; ++i)
+	{
+		FDanceNote Note;
+		Note.Dir = FMath::RandRange(0, 3);
+		Note.Time = 1.0f + i * 0.5f;
+		Notes.Add(Note);
+	}
+	DanceTime = 0.f;
+}
+
+void AEyesorePlayerController::HitDance(int32 Dir)
+{
+	if (!bDancing)
+	{
+		return;
+	}
+
+	int32 Best = -1;
+	float BestError = 0.30f;
+	for (int32 i = 0; i < Notes.Num(); ++i)
+	{
+		if (Notes[i].Dir != Dir)
+		{
+			continue;
+		}
+		const float Error = FMath::Abs(Notes[i].Time - DanceTime);
+		if (Error <= BestError)
+		{
+			Best = i;
+			BestError = Error;
+		}
+	}
+
+	if (Best < 0)
+	{
+		return;
+	}
+
+	DanceScore += (BestError <= 0.12f) ? 150 : 80;
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] dance: %s, score %d"),
+		BestError <= 0.12f ? TEXT("perfect") : TEXT("good"), DanceScore);
+	Notes.RemoveAt(Best);
+}
+
+void AEyesorePlayerController::StartDance()
+{
+	if (GEngine && GEngine->GameViewport)
+	{
+		DanceWidget = SNew(SEyesoreDance);
+		GEngine->GameViewport->AddViewportWidgetContent(DanceWidget.ToSharedRef());
+	}
+
+	DanceRound = 0;
+	DanceScore = 0;
+	bDancing = true;
+	StartRound();
+
+	SetInputMode(FInputModeGameOnly());
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] dance: battle started"));
+}
+
+void AEyesorePlayerController::EndDance()
+{
+	bDancing = false;
+
+	if (GEngine && GEngine->GameViewport && DanceWidget.IsValid())
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(DanceWidget.ToSharedRef());
+	}
+	DanceWidget.Reset();
+
+	SetInputMode(FInputModeGameOnly());
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] dance: battle over, score %d"), DanceScore);
+}
+
+void AEyesorePlayerController::StartRace()
+{
+	APawn* Pawn = GetPawn();
+	if (Pawn)
+	{
+		Pawn->SetActorHiddenInGame(true);
+		DisableInput(this);
+	}
+
+	bRacing = true;
+	RaceSpeed = 0.25f;
+	RaceX = 0.f;
+	RaceDistance = 0.f;
+	Traffic.Reset();
+	for (int32 i = 0; i < 6; ++i)
+	{
+		Traffic.Add(FVector2D(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(0.25f, 1.f)));
+	}
+
+	if (GEngine && GEngine->GameViewport)
+	{
+		RaceWidget = SNew(SEyesoreRace);
+		GEngine->GameViewport->AddViewportWidgetContent(RaceWidget.ToSharedRef());
+	}
+
+	SetInputMode(FInputModeGameOnly());
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] race: run started"));
+}
+
+void AEyesorePlayerController::EndRace()
+{
+	bRacing = false;
+
+	if (GEngine && GEngine->GameViewport && RaceWidget.IsValid())
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(RaceWidget.ToSharedRef());
+	}
+	RaceWidget.Reset();
+
+	APawn* Pawn = GetPawn();
+	if (Pawn)
+	{
+		Pawn->SetActorHiddenInGame(false);
+		EnableInput(this);
+	}
+
+	SetInputMode(FInputModeGameOnly());
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] race: finished at %.0f m"), RaceDistance);
 }
 
 void AEyesorePlayerController::StartRun()

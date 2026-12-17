@@ -27,17 +27,24 @@ Done:
   the blade.
 - **Bricks** — `EyesoreSegmentTrigger` (Run/Race/Dance/Boss, hero only),
   `EyesoreCheckpoint` (stores respawn point in the game mode).
+- **Front end** — Slate title menu (START/QUIT), two story slides (intro,
+  boss), Blade Runner icon in `Content/Branding/`.
 
 Not done yet:
 
-- Title menu (UMG), the two cut-scene slides, the Blade Runner icon.
-- Race segment (pseudo-3D road, camera behind, traffic).
-- Dance segment (DDR arrows, three looks).
-- Boss (phases, health bar, patterns).
+- Everything below is written but **not compiled or regenerated yet** -
+  the editor was open while it was authored. When it is closed: rerun
+  `Tools/gen_assets.py` (adds `IA_Dance*`), `Tools/build_level.py` (adds
+  the boss), rebuild, then run.
+- Race segment: pseudo-3D road, car, traffic, steering (`SEyesoreRace`).
+- Dance segment: DDR lanes, random beat map, three looks (`SEyesoreDance`).
+- Boss: actor with 300 HP and three phases, health bar (`SEyesoreBossBar`),
+  placed on the level past the Boss trigger.
+- Katana now deals 100, so phantoms die in one cut and the boss in three.
 - Respawn from checkpoint after death (checkpoint is stored, not used).
 - In-game screenshot proof of the new art (only headless logs so far).
 
-## Licensing (decided, not applied)
+## Licensing
 
 - `eyesore.demo`: code MIT, art `LICENSE-ART` CC BY 4.0, music per-track in
   `CREDITS.md`, author `altemmaworsekitten`.

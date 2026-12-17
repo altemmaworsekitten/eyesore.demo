@@ -79,6 +79,9 @@ def build():
         t.set_editor_property("width", 96.0)
         t.set_editor_property("height", 300.0)
 
+    # The thing at the end, past the boss trigger.
+    spawn("EyesoreBoss", V(2350.0, 0, 100.0))
+
     # One checkpoint mid-run.
     cp = spawn("EyesoreCheckpoint", V(800.0, 0, 150.0))
     cp.set_editor_property("width", 96.0)

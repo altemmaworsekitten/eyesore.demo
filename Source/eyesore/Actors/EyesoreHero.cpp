@@ -326,7 +326,8 @@ void AEyesoreHero::Slash()
 			? Hit.GetActor()->FindComponentByClass<UHealthComponent>()
 			: nullptr)
 		{
-			Target->ApplyDamage(1000.f);
+			// One cut: 100 damage. Phantoms die to it; the boss takes three.
+			Target->ApplyDamage(100.f);
 			++Cut;
 		}
 	}

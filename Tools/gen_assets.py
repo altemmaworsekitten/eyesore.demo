@@ -188,6 +188,14 @@ ia_fastfall = create_or_load("IA_FastFall", unreal.InputAction)
 ia_fastfall.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
 ia_slash = create_or_load("IA_Slash", unreal.InputAction)
 ia_slash.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+ia_dance_left = create_or_load("IA_DanceLeft", unreal.InputAction)
+ia_dance_left.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+ia_dance_down = create_or_load("IA_DanceDown", unreal.InputAction)
+ia_dance_down.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+ia_dance_up = create_or_load("IA_DanceUp", unreal.InputAction)
+ia_dance_up.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+ia_dance_right = create_or_load("IA_DanceRight", unreal.InputAction)
+ia_dance_right.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
 
 imc = create_or_load("IMC_Default", unreal.InputMappingContext)
 mappings = [
@@ -210,6 +218,15 @@ mappings = [
     # katana: J or the right face button
     mapping(ia_slash, "J"),
     mapping(ia_slash, "Gamepad_FaceButton_Right"),
+    # dance battle: arrows and the d-pad
+    mapping(ia_dance_left, "Left"),
+    mapping(ia_dance_left, "Gamepad_DPad_Left"),
+    mapping(ia_dance_down, "Down"),
+    mapping(ia_dance_down, "Gamepad_DPad_Down"),
+    mapping(ia_dance_up, "Up"),
+    mapping(ia_dance_up, "Gamepad_DPad_Up"),
+    mapping(ia_dance_right, "Right"),
+    mapping(ia_dance_right, "Gamepad_DPad_Right"),
 ]
 # UE 5.7+: the runtime consumes DefaultKeyMappings; the legacy "mappings"
 # array is deprecated and PostLoad never migrates it on fresh assets.
@@ -223,6 +240,8 @@ EAL.save_loaded_asset(ia_move)
 EAL.save_loaded_asset(ia_jump)
 EAL.save_loaded_asset(ia_fastfall)
 EAL.save_loaded_asset(ia_slash)
+for ia in (ia_dance_left, ia_dance_down, ia_dance_up, ia_dance_right):
+    EAL.save_loaded_asset(ia)
 EAL.save_loaded_asset(imc)
 back = imc.get_editor_property("default_key_mappings").get_editor_property("mappings")
 ok("input", lambda: f"mappings={len(back)} move={unreal.InputActionValueType.AXIS2D == ia_move.get_editor_property('value_type')}")
