@@ -1,0 +1,127 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "MatokoHero.generated.h"
+
+class UPaperFlipbookComponent;
+class UPaperFlipbook;
+class UHealthComponent;
+class USpringArmComponent;
+class UCameraComponent;
+class UInputAction;
+class UInputMappingContext;
+struct FInputActionValue;
+
+// ENA-style mood: the hero flips between mania and emptiness.
+// Euphoric: warm tint. Despair: cold blue. Picking a ghost fragment
+// brings mania back; taking damage or dying drains it away.
+UENUM(BlueprintType)
+enum class EMatokoMood : uint8
+{
+	Euphoric UMETA(DisplayName = "Euphoric"),
+	Despair UMETA(DisplayName = "Despair")
+};
+
+UCLASS()
+class MATOKO_API AMatokoHero : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AMatokoHero();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	UFUNCTION(BlueprintCallable, Category = "Ghosts")
+	void AddGhosts(int32 Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Ghosts")
+	int32 GetGhosts() const { return Ghosts; }
+
+	UFUNCTION(BlueprintCallable, Category = "Mood")
+	void SetMood(EMatokoMood NewMood);
+
+	UFUNCTION(BlueprintPure, Category = "Mood")
+	EMatokoMood GetMood() const { return Mood; }
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	void ApplyDefaultMappingContext();
+
+	// --- input ---
+	void Move(const FInputActionValue& Value);
+	void StartJump();
+	void StopJump();
+
+	// --- visuals ---
+	void UpdateFacing(float Horizontal);
+	void UpdateAnimationState();
+	void PlayFlipbook(UPaperFlipbook* NewFlipbook, bool bLoop);
+
+	// --- health ---
+	UFUNCTION()
+	void HandleHealthChanged(float NewHealth, float MaxHealth);
+
+	UFUNCTION()
+	void HandleDied(AActor* DeadActor);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Paper")
+	TObjectPtr<UPaperFlipbookComponent> Flipbook;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
+	TObjectPtr<USpringArmComponent> CameraBoom;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
+	TObjectPtr<UCameraComponent> SideViewCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Health")
+	TObjectPtr<UHealthComponent> Health;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputMappingContext> DefaultContext;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Anim")
+	TObjectPtr<UPaperFlipbook> IdleFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Anim")
+	TObjectPtr<UPaperFlipbook> RunFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Anim")
+	TObjectPtr<UPaperFlipbook> JumpFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Anim")
+	TObjectPtr<UPaperFlipbook> FallFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Anim")
+	TObjectPtr<UPaperFlipbook> DeathFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Mood", meta = (ClampMin = "0.0"))
+	float CoyoteTime = 0.12f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Ghosts")
+	int32 Ghosts = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mood")
+	EMatokoMood Mood = EMatokoMood::Euphoric;
+
+private:
+	UPROPERTY(Transient)
+	TObjectPtr<UPaperFlipbook> CurrentFlipbook;
+
+	// Homework: jump is still allowed for CoyoteTime seconds after
+	// walking off a ledge.
+	float CoyoteLeft = 0.f;
+
+	bool bIsDead = false;
+};

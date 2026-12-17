@@ -1,0 +1,193 @@
+# Generates all Content assets for the matoko project inside the editor:
+#   textures (from Content/Sprites/Source PNGs made by Tools/gen_sprites.py)
+#   -> PaperSprites (one per frame) -> PaperFlipbooks,
+#   -> Enhanced Input assets (IA_Move, IA_Jump, IMC_Default with
+#      keyboard + gamepad bindings, left stick dead zone 0.2),
+#   -> the L_Matoko map with a PlayerStart.
+#
+# Run:
+#   Engine/Binaries/Linux/UnrealEditor-Cmd matoko.uproject \
+#     -run=pythonscript -script=<repo>/Content/Python/gen_assets.py
+#          -stdout -unattended -nopause -nosplash
+import unreal
+
+
+def ok(label, fn):
+    try:
+        result = fn()
+        print(f"PYGEN: {label} -> {result}")
+    except Exception as ex:
+        print(f"PYGEN: {label} -> ERROR {ex}")
+        raise
+
+
+AT = unreal.AssetToolsHelpers.get_asset_tools()
+EAL = unreal.EditorAssetLibrary
+
+SHEET_DIR = str(unreal.Paths.project_dir()) + "Content/Sprites/Source/"
+
+
+def import_texture(png_name, dest_name):
+    task = unreal.AssetImportTask()
+    task.filename = SHEET_DIR + png_name
+    task.destination_path = "/Game/Sprites"
+    task.destination_name = dest_name
+    task.automated = True
+    task.save = True
+    task.replace_existing = True
+    AT.import_asset_tasks([task])
+    tex = unreal.load_asset(f"/Game/Sprites/{dest_name}")
+    if not tex:
+        raise RuntimeError(f"texture {dest_name} did not import")
+    # pixel-art import settings (day-03: lossless, nearest, no mips)
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+    tex.set_editor_property("filter", unreal.TextureFilter.TF_NEAREST)
+    tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    tex.set_editor_property("srgb", True)
+    tex.set_editor_property("never_stream", True)
+    EAL.save_loaded_asset(tex)
+    return tex
+
+
+def make_sprite(name, texture, uv_x, uv_y, dim_w, dim_h):
+    path = f"/Game/Sprites/{name}"
+    if EAL.does_asset_exist(path):
+        EAL.delete_loaded_asset(unreal.load_asset(path))
+    spr = AT.create_asset(name, "/Game/Sprites", unreal.PaperSprite, unreal.PaperSpriteFactory())
+    spr.set_editor_property("source_texture", texture)
+    spr.set_editor_property("source_uv", unreal.Vector2D(uv_x, uv_y))
+    spr.set_editor_property("source_dimension", unreal.Vector2D(dim_w, dim_h))
+    spr.set_editor_property("pivot_mode", unreal.SpritePivotMode.BOTTOM_CENTER)
+    spr.set_editor_property("pixels_per_unreal_unit", 1.0)
+    EAL.save_loaded_asset(spr)
+    return spr
+
+
+def make_flipbook(name, sprites, fps):
+    path = f"/Game/Flipbooks/{name}"
+    if EAL.does_asset_exist(path):
+        EAL.delete_loaded_asset(unreal.load_asset(path))
+    fb = AT.create_asset(name, "/Game/Flipbooks", unreal.PaperFlipbook, unreal.PaperFlipbookFactory())
+    frames = []
+    for s in sprites:
+        kf = unreal.PaperFlipbookKeyFrame()
+        kf.set_editor_property("sprite", s)
+        kf.set_editor_property("frame_run", 1)
+        frames.append(kf)
+    fb.set_editor_property("key_frames", frames)
+    fb.set_editor_property("frames_per_second", fps)
+    EAL.save_loaded_asset(fb)
+    return fb
+
+
+def key(name):
+    k = unreal.Key()
+    k.set_editor_property("key_name", name)
+    return k
+
+
+def mapping(action, key_name, modifiers=()):
+    m = unreal.EnhancedActionKeyMapping()
+    m.set_editor_property("action", action)
+    m.set_editor_property("key", key(key_name))
+    if modifiers:
+        m.set_editor_property("modifiers", list(modifiers))
+    return m
+
+
+def dead_zone(lower):
+    dz = unreal.InputModifierDeadZone()
+    dz.set_editor_property("lower_threshold", lower)
+    dz.set_editor_property("upper_threshold", 1.0)
+    dz.set_editor_property("type", unreal.DeadZoneType.RADIAL)
+    return dz
+
+
+# ---- clean up probe leftovers -------------------------------------------
+for junk in ("/Game/Input/IA_Probe", "/Game/Input/IA_Probe2", "/Game/Input/IMC_Probe",
+             "/Game/Input/IMC_Probe2", "/Game/Sprites/SPR_Probe", "/Game/Flipbooks/FB_Probe"):
+    if EAL.does_asset_exist(junk):
+        EAL.delete_loaded_asset(unreal.load_asset(junk))
+        print(f"PYGEN: removed probe {junk}")
+
+# ---- textures ------------------------------------------------------------
+textures = {
+    "Idle": import_texture("T_Matoko_Idle.png", "T_Matoko_Idle"),
+    "Run": import_texture("T_Matoko_Run.png", "T_Matoko_Run"),
+    "Jump": import_texture("T_Matoko_Jump.png", "T_Matoko_Jump"),
+    "Fall": import_texture("T_Matoko_Fall.png", "T_Matoko_Fall"),
+    "Death": import_texture("T_Matoko_Death.png", "T_Matoko_Death"),
+    "Guard": import_texture("T_Guard_Walk.png", "T_Guard_Walk"),
+    "Ghost": import_texture("T_Ghost.png", "T_Ghost"),
+    "Tile": import_texture("T_Tile.png", "T_Tile"),
+}
+ok("textures", lambda: f"{len(textures)} imported")
+
+# ---- sprites -------------------------------------------------------------
+FW, FH = 32, 48  # hero/guard frame size
+
+
+def sheet_sprites(texture, count, name_fmt):
+    return [make_sprite(name_fmt % i, texture, i * FW, 0, FW, FH) for i in range(count)]
+
+
+idle = sheet_sprites(textures["Idle"], 2, "SPR_Matoko_Idle_%d")
+run = sheet_sprites(textures["Run"], 6, "SPR_Matoko_Run_%d")
+jump = [make_sprite("SPR_Matoko_Jump_0", textures["Jump"], 0, 0, FW, FH)]
+fall = [make_sprite("SPR_Matoko_Fall_0", textures["Fall"], 0, 0, FW, FH)]
+death = [make_sprite("SPR_Matoko_Death_0", textures["Death"], 0, 0, FW, FH)]
+guard = sheet_sprites(textures["Guard"], 4, "SPR_Guard_Walk_%d")
+ghost = [make_sprite("SPR_Ghost", textures["Ghost"], 0, 0, 16, 16)]
+tile = [make_sprite("SPR_Tile", textures["Tile"], 0, 0, 64, 64)]
+ok("sprites", lambda: f"idle={len(idle)} run={len(run)} jump={len(jump)} fall={len(fall)} "
+                       f"death={len(death)} guard={len(guard)} ghost={len(ghost)} tile={len(tile)}")
+
+# ---- flipbooks -----------------------------------------------------------
+make_flipbook("FB_Matoko_Idle", idle, fps=4)
+make_flipbook("FB_Matoko_Run", run, fps=10)
+make_flipbook("FB_Matoko_Jump", jump, fps=1)
+make_flipbook("FB_Matoko_Fall", fall, fps=1)
+make_flipbook("FB_Matoko_Death", death, fps=1)
+make_flipbook("FB_Guard_Walk", guard, fps=8)
+ok("flipbooks", lambda: "6 created")
+
+# ---- input ---------------------------------------------------------------
+ia_move = AT.create_asset("IA_Move", "/Game/Input", unreal.InputAction, None)
+ia_move.set_editor_property("value_type", unreal.InputActionValueType.AXIS2D)
+ia_jump = AT.create_asset("IA_Jump", "/Game/Input", unreal.InputAction, None)
+ia_jump.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+
+imc = AT.create_asset("IMC_Default", "/Game/Input", unreal.InputMappingContext, None)
+negate = unreal.InputModifierNegate()
+mappings = [
+    mapping(ia_move, "D"),
+    mapping(ia_move, "A", [negate]),
+    mapping(ia_move, "Right"),
+    mapping(ia_move, "Left", [negate]),
+    # homework: gamepad left stick with 0.2 dead zone
+    mapping(ia_move, "Gamepad_Left2D", [dead_zone(0.2)]),
+    # homework: gamepad A button jumps
+    mapping(ia_jump, "Space Bar"),
+    mapping(ia_jump, "Gamepad_FaceButton_Bottom"),
+]
+imc.set_editor_property("mappings", mappings)
+EAL.save_loaded_asset(ia_move)
+EAL.save_loaded_asset(ia_jump)
+EAL.save_loaded_asset(imc)
+back = imc.get_editor_property("mappings")
+ok("input", lambda: f"mappings={len(back)} move={unreal.InputActionValueType.AXIS2D == ia_move.get_editor_property('value_type')}")
+
+# ---- map -----------------------------------------------------------------
+if EAL.does_asset_exist("/Game/Maps/L_Probe"):
+    pass  # will delete after switching away from it
+unreal.EditorLevelLibrary.new_level("/Game/Maps/L_Matoko")
+ps = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(
+    unreal.PlayerStart, unreal.Vector(100, 0, 120), unreal.Rotator(0, 0, 0))
+unreal.EditorLevelLibrary.save_current_level()
+ok("map", lambda: f"PlayerStart={ps}")
+
+if EAL.does_asset_exist("/Game/Maps/L_Probe"):
+    EAL.delete_loaded_asset(unreal.load_asset("/Game/Maps/L_Probe"))
+    print("PYGEN: removed probe map L_Probe")
+
+print("PYGEN: DONE")
