@@ -29,6 +29,13 @@ project icon.
 | Katana | `J` | Face button right (`B` on Xbox) |
 | Fast fall | hold `S` / `↓` in the air | stick down |
 
+## Licensing
+
+- Code: MIT (`LICENSE`), copyright 2026 altemmaworsekitten
+- Art and assets: CC BY 4.0 (`LICENSE-ART.md`)
+- Music: none shipped yet — free-licensed tracks only, see `CREDITS.md`
+- Engine: Unreal Engine, governed by the Epic Games EULA
+
 ## Layout
 
 ```
