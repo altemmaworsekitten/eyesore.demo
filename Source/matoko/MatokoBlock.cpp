@@ -23,6 +23,9 @@ AMatokoBlock::AMatokoBlock()
 	Sprite->SetRelativeLocation(FVector(0.f, 0.f, -32.f));
 	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sprite->SetCastShadow(false);
+	// Distance sorting degenerates with an ortho camera; explicit
+	// priorities decide the paint order (backdrop sits at -100).
+	Sprite->SetTranslucentSortPriority(100);
 
 	static ConstructorHelpers::FObjectFinder<UPaperSprite> TileFinder(TEXT("/Game/Sprites/SPR_Tile.SPR_Tile"));
 	if (TileFinder.Succeeded()) { SpriteAsset = TileFinder.Object; }

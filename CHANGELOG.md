@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-12-17
+
+### Fixed
+
+- **The scene was 1.78× too small since the first build**: UE interprets `OrthoWidth` as the view *height*, not width. 768 produced a 1365-wide view with a microscopic hero; 432 now yields the intended 768 cm-wide side-scroller frame.
+- PlayerStart moved to the middle of screen one — no black void at spawn.
+
+### Added
+
+- Explicit translucent sort priorities (hero 200, blocks 100, backdrop -100) — distance sorting degenerates under an ortho camera.
+- The viewport tonemap is now disabled from `MatokoGameMode` via `EngineShowFlags.SetTonemapper(false)`; the palette renders as authored with `-ExecCmds="showflag.Tonemapper 0"` as a manual fallback.
+
+### Known issues
+
+- The night panorama still paints over the play field in settled frames; sorting investigation continues (the friend's copy has the backdrop removed from the level until then).
+
 ## [0.1.2] - 2026-12-17
 
 ### Fixed

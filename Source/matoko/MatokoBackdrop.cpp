@@ -12,6 +12,9 @@ AMatokoBackdrop::AMatokoBackdrop()
 	RootComponent = Sprite;
 	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sprite->SetCastShadow(false);
+	// Distance sorting of translucent sprites degenerates with an ortho
+	// camera; an explicit low priority pins the panorama behind everything.
+	Sprite->SetTranslucentSortPriority(-100);
 
 	static ConstructorHelpers::FObjectFinder<UPaperSprite> BackdropFinder(TEXT("/Game/Sprites/SPR_Background.SPR_Background"));
 	if (BackdropFinder.Succeeded()) { SpriteAsset = BackdropFinder.Object; }

@@ -42,6 +42,9 @@ AMatokoHero::AMatokoHero()
 	Flipbook->SetRelativeLocation(FVector(0.f, 0.f, -48.f));
 	Flipbook->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Flipbook->SetCastShadow(false);
+	// Ortho cameras break distance sorting of translucent sprites;
+	// the hero paints on top of blocks (+100) and the backdrop (-100).
+	Flipbook->SetTranslucentSortPriority(200);
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
@@ -54,7 +57,9 @@ AMatokoHero::AMatokoHero()
 	SideViewCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("SideViewCamera"));
 	SideViewCamera->SetupAttachment(CameraBoom);
 	SideViewCamera->ProjectionMode = ECameraProjectionMode::Orthographic;
-	SideViewCamera->OrthoWidth = 768.f;
+	// UE interprets OrthoWidth as the view HEIGHT: 432 * 16:9 gives the
+	// intended 768 cm-wide side-scroller view, hero 48 px readable.
+	SideViewCamera->OrthoWidth = 432.f;
 	SideViewCamera->bUsePawnControlRotation = false;
 
 	Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));

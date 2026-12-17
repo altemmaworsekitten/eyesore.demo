@@ -1,5 +1,7 @@
 #include "MatokoGameMode.h"
 
+#include "Engine/GameViewportClient.h"
+
 #include "GhostFragment.h"
 #include "MatokoBackdrop.h"
 #include "MatokoBlock.h"
@@ -96,4 +98,11 @@ void AMatokoGameMode::BeginPlay()
 	UE_LOG(LogTemp, Display, TEXT("[matoko] dream assembled: %d slabs, %d fragments, guard %s, backdrop %s"),
 		Blocks, Fragments, Guard ? TEXT("on patrol") : TEXT("missing"),
 		Backdrop ? TEXT("up") : TEXT("missing"));
+
+	// UE's cinematic tonemap washes flat 2D palettes out; pixel art
+	// must reach the screen exactly as authored.
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
+	{
+		Viewport->EngineShowFlags.SetTonemapper(false);
+	}
 }

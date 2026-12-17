@@ -221,9 +221,14 @@ else:
     unreal.EditorLevelLibrary.new_level(map_path)
 
 actors = unreal.EditorLevelLibrary.get_all_level_actors()
-if not any(a.get_class().get_name() == "PlayerStart" for a in actors):
+player_starts = [a for a in actors if a.get_class().get_name() == "PlayerStart"]
+if player_starts:
+    # Spawn in the middle of screen one: the camera then fills the
+    # whole view with level instead of a black void to the left.
+    player_starts[0].set_actor_location(unreal.Vector(384, 0, 120), False, False)
+else:
     unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(
-        unreal.PlayerStart, unreal.Vector(100, 0, 120), unreal.Rotator(0, 0, 0))
+        unreal.PlayerStart, unreal.Vector(384, 0, 120), unreal.Rotator(0, 0, 0))
 
 unreal.EditorLevelLibrary.save_current_level()
 ok("map", lambda: f"level={unreal.EditorLevelLibrary.get_editor_world().get_path_name()}")
