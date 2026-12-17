@@ -28,6 +28,7 @@ project icon.
 | Jump | `W`, `↑`, `Space` | Face button bottom (`A` on Xbox) |
 | Katana | `J` | Face button right (`B` on Xbox) |
 | Fast fall | hold `S` / `↓` in the air | stick down |
+| Dance arrows | `←` `↓` `↑` `→` | D-pad |
 
 ## Licensing
 
@@ -41,16 +42,16 @@ project icon.
 ```
 Config/            DefaultEngine / DefaultGame / DefaultInput
 Content/
-  Art/Textures/    source PNG sheets (generated)
-  Art/Sprites/     PaperSprites, grouped by Hero/Guard/Pickups/Environment
-  Animations/      PaperFlipbooks
+  Art/             sprites and textures - authored by hand, empty for now
+  Animations/      PaperFlipbooks - authored by hand
   Input/           IA_*, IMC_Default
   Maps/            L_Eyesore
 Source/eyesore/
   Core/            module, game mode, player controller
-  Actors/          hero, enemies, pickups, blocks, backdrop
+  Actors/          hero, phantoms, shards, blocks, backdrop, boss, triggers
   Components/      HealthComponent
-Tools/             gen_sprites.py, gen_assets.py, build_level.py
+  UI/              Slate menu, cut-scenes, race, dance, boss bar
+Tools/             asset generators, kept as code
 legacy/v0.1.3/     frozen pre-rename content, for reference only
 ```
 
@@ -64,11 +65,9 @@ segment trigger, checkpoint); nothing spawns them at runtime.
   Linux Development -project="$PWD/eyesore.uproject"
 ```
 
-## Regenerate the assets
+## Asset generators
 
-```sh
-python3 Tools/gen_sprites.py          # draws Content/Art/Textures/*.png
-/opt/unreal-engine/Engine/Binaries/Linux/UnrealEditor-Cmd "$PWD/eyesore.uproject" \
-  -run=pythonscript -script="$PWD/Tools/gen_assets.py" \
-  -stdout -unattended -nopause -nosplash
-```
+`Tools/gen_sprites.py`, `Tools/gen_assets.py` and `Tools/build_level.py`
+generated the first art pass. The art is now authored by hand, so **do not
+run them**: they recreate the old sprites and overwrite the level. They are
+kept as reference for the layout and the asset naming.
