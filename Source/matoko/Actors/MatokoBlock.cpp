@@ -27,7 +27,7 @@ AMatokoBlock::AMatokoBlock()
 	// priorities decide the paint order (backdrop sits at -100).
 	Sprite->SetTranslucentSortPriority(100);
 
-	static ConstructorHelpers::FObjectFinder<UPaperSprite> TileFinder(TEXT("/Game/Sprites/SPR_Tile.SPR_Tile"));
+	static ConstructorHelpers::	FObjectFinder<UPaperSprite> TileFinder(TEXT("/Game/Art/Sprites/Environment/SPR_Tile.SPR_Tile"));
 	if (TileFinder.Succeeded()) { SpriteAsset = TileFinder.Object; }
 }
 

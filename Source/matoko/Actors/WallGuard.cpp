@@ -34,7 +34,7 @@ AWallGuard::AWallGuard()
 
 	Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));
 
-	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> WalkFinder(TEXT("/Game/Flipbooks/FB_Guard_Walk.FB_Guard_Walk"));
+	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> WalkFinder(TEXT("/Game/Animations/Flipbooks/FB_Guard_Walk.FB_Guard_Walk"));
 	if (WalkFinder.Succeeded()) { WalkFlipbook = WalkFinder.Object; }
 }
 

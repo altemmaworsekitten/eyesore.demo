@@ -34,7 +34,7 @@ Mechanics:
 
 ## How it is built
 
-No Blueprints — everything lives in C++ (`Source/matoko/`):
+No Blueprints — everything lives in C++ (`Source/matoko/{Core,Actors,Components}`):
 
 - `MatokoHero` — `ACharacter` with a `UPaperFlipbookComponent`, an orthographic side camera (`OrthoWidth = 768`), Enhanced Input (context added in `BeginPlay` *and* `PossessedBy`), coyote time, and the mood tint. Asset defaults (context, actions, flipbooks) are wired through `ConstructorHelpers`, so the class works without a Blueprint child.
 - `HealthComponent` — `MaxHealth`, `ApplyDamage`, `OnHealthChanged` / `OnDied` delegates (HUD lands on day 4).
@@ -47,7 +47,7 @@ No Blueprints — everything lives in C++ (`Source/matoko/`):
 Assets are generated, not hand-placed:
 
 - `Tools/gen_sprites.py` — PIL script that draws the pixel-art sheets (hero, guard, ghost, tile; ENA-ish palette).
-- `Content/Python/gen_assets.py` — editor-python script that imports the sheets as pixel-perfect textures (`TC_MASKS`, nearest filter, no mips), cuts them into `SPR_*` sprites (bottom-center pivots, `PixelsPerUnrealUnit = 1`), builds `FB_*` flipbooks, creates `IA_Move` (Axis2D) / `IA_Jump` (Digital) / `IMC_Default` with keyboard **and gamepad** bindings, and saves the `L_Matoko` map.
+- `Tools/gen_assets.py` — editor-python script that imports the sheets from `Content/Art/Textures` into `Content/Art/Textures`, cuts them into `SPR_*` sprites under `Content/Art/Sprites/<folder>` (bottom-center pivots), builds `FB_*` flipbooks in `Content/Animations/Flipbooks`, creates `IA_Move` (Axis2D) / `IA_Jump` / `IA_FastFall` (Digital) / `IMC_Default` with keyboard **and gamepad** bindings, and saves the `L_Matoko` map.
 
 ### Key numbers
 

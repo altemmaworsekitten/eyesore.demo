@@ -2,8 +2,8 @@
 """Generate placeholder pixel-art sheets for the matoko dream proto.
 
 Palette is ENA-ish: teal hero, magenta phantasm, cold navy city.
-Sheets land in Content/Sprites/Source and are imported by
-Content/Python/gen_assets.py inside the editor.
+Sheets land in Content/Art/Textures and are imported by
+Tools/gen_assets.py inside the editor.
 
 Run:  python3 Tools/gen_sprites.py
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
-OUT = Path(__file__).resolve().parent.parent / "Content" / "Sprites" / "Source"
+OUT = Path(__file__).resolve().parent.parent / "Content" / "Art" / "Textures"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # palette

@@ -16,7 +16,7 @@ AMatokoBackdrop::AMatokoBackdrop()
 	// camera; an explicit low priority pins the panorama behind everything.
 	Sprite->SetTranslucentSortPriority(-100);
 
-	static ConstructorHelpers::FObjectFinder<UPaperSprite> BackdropFinder(TEXT("/Game/Sprites/SPR_Background.SPR_Background"));
+	static ConstructorHelpers::	FObjectFinder<UPaperSprite> BackdropFinder(TEXT("/Game/Art/Sprites/Environment/SPR_Background.SPR_Background"));
 	if (BackdropFinder.Succeeded()) { SpriteAsset = BackdropFinder.Object; }
 }
 

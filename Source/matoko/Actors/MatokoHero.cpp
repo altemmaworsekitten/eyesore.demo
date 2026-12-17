@@ -77,19 +77,19 @@ AMatokoHero::AMatokoHero()
 	static ConstructorHelpers::FObjectFinder<UInputAction> FastFallFinder(TEXT("/Game/Input/IA_FastFall.IA_FastFall"));
 	if (FastFallFinder.Succeeded()) { FastFallAction = FastFallFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> IdleFinder(TEXT("/Game/Flipbooks/FB_Matoko_Idle.FB_Matoko_Idle"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> IdleFinder(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Idle.FB_Matoko_Idle"));
 	if (IdleFinder.Succeeded()) { IdleFlipbook = IdleFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> RunFinder(TEXT("/Game/Flipbooks/FB_Matoko_Run.FB_Matoko_Run"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> RunFinder(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Run.FB_Matoko_Run"));
 	if (RunFinder.Succeeded()) { RunFlipbook = RunFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> JumpFinder2(TEXT("/Game/Flipbooks/FB_Matoko_Jump.FB_Matoko_Jump"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> JumpFinder2(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Jump.FB_Matoko_Jump"));
 	if (JumpFinder2.Succeeded()) { JumpFlipbook = JumpFinder2.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> FallFinder(TEXT("/Game/Flipbooks/FB_Matoko_Fall.FB_Matoko_Fall"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> FallFinder(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Fall.FB_Matoko_Fall"));
 	if (FallFinder.Succeeded()) { FallFlipbook = FallFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> DeathFinder(TEXT("/Game/Flipbooks/FB_Matoko_Death.FB_Matoko_Death"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> DeathFinder(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Death.FB_Matoko_Death"));
 	if (DeathFinder.Succeeded()) { DeathFlipbook = DeathFinder.Object; }
 }
 
