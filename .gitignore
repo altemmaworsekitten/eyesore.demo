@@ -14,5 +14,9 @@ CMakeLists.txt
 *.vcxproj
 *.vcxproj.filters
 
+# Engine dumps runtime input settings on exit; our bindings live in
+# Content/Input/IMC_Default.uasset (Enhanced Input), not here
+Config/DefaultInput.ini
+
 # Python caches
 __pycache__/
