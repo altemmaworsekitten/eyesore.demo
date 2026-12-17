@@ -12,6 +12,7 @@ public class eyesore : ModuleRules
 		PrivateIncludePaths.Add("eyesore/Core");
 		PrivateIncludePaths.Add("eyesore/Actors");
 		PrivateIncludePaths.Add("eyesore/Components");
+		PrivateIncludePaths.Add("eyesore/UI");
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
@@ -20,7 +21,9 @@ public class eyesore : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",   // mapping contexts, input actions
-			"Paper2D"         // sprites, flipbooks
+			"Paper2D",        // sprites, flipbooks
+			"Slate",
+			"SlateCore"       // the title menu is plain Slate
 		});
 	}
 }
