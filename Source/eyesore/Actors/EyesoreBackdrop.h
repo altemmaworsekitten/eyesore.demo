@@ -20,6 +20,8 @@ public:
 	virtual void OnConstruction(const FTransform& Transform) override;
 
 protected:
+	virtual void BeginPlay() override;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Paper")
 	TObjectPtr<UPaperSpriteComponent> Sprite;
 

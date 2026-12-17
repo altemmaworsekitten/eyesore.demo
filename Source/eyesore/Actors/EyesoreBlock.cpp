@@ -18,9 +18,7 @@ AEyesoreBlock::AEyesoreBlock()
 
 	Sprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("Sprite"));
 	Sprite->SetupAttachment(Block);
-	// Sprite pivots at Bottom Center: lift it by half the box so it
-	// covers the slab exactly (box is 64 cm tall).
-	Sprite->SetRelativeLocation(FVector(0.f, 0.f, -32.f));
+	// The tile is center-pivoted, like the box.
 	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sprite->SetCastShadow(false);
 	// Distance sorting degenerates with an ortho camera; explicit
@@ -31,6 +29,23 @@ AEyesoreBlock::AEyesoreBlock()
 	if (TileFinder.Succeeded()) { SpriteAsset = TileFinder.Object; }
 }
 
+void AEyesoreBlock::ExtendRightEdge(double RightEdge)
+{
+	const FVector Center = GetActorLocation();
+	const double HalfWidth = Block->GetScaledBoxExtent().X;
+	const double Extension = RightEdge - (Center.X + HalfWidth);
+	if (Extension <= 0.0 || HalfWidth <= 0.0)
+	{
+		return;
+	}
+
+	FVector Scale = GetActorScale3D();
+	Scale.X *= (2.0 * HalfWidth + Extension) / (2.0 * HalfWidth);
+	SetActorLocation(Center + FVector(Extension * 0.5, 0.0, 0.0));
+	SetActorScale3D(Scale);
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] arena floor: extends to X %.0f cm"), RightEdge);
+}
+
 void AEyesoreBlock::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
@@ -38,5 +53,6 @@ void AEyesoreBlock::OnConstruction(const FTransform& Transform)
 	if (Sprite && SpriteAsset)
 	{
 		Sprite->SetSprite(SpriteAsset);
+		Sprite->SetRelativeLocation(FVector::ZeroVector);
 	}
 }

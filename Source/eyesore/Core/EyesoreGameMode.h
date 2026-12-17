@@ -29,8 +29,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Checkpoints")
 	bool HasCheckpoint() const { return bHasCheckpoint; }
 
+	FVector GetRespawnPoint(FVector Fallback) const { return bHasCheckpoint ? Checkpoint : Fallback; }
+
 protected:
 	virtual void BeginPlay() override;
+	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(
+		AController* NewPlayer, const FTransform& SpawnTransform) override;
 
 private:
 	EEyesoreSegment CurrentSegment = EEyesoreSegment::Run;

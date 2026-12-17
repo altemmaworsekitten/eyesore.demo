@@ -1,5 +1,11 @@
 #include "EyesoreHero.h"
 
+#include "EyesoreBoss.h"
+#include "EyesoreGameMode.h"
+#include "EyesorePlayerController.h"
+#include "WallGuard.h"
+#include "TimerManager.h"
+
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
@@ -25,6 +31,7 @@ AEyesoreHero::AEyesoreHero()
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bConstrainToPlane = true;
+	Move->bSnapToPlaneAtStart = true;
 	Move->SetPlaneConstraintNormal(FVector(0.f, 1.f, 0.f));
 	Move->MaxWalkSpeed = 420.f;
 	// 900 with gravity 1.75 clears 236 cm: platform tops sit at 200/312.
@@ -38,9 +45,9 @@ AEyesoreHero::AEyesoreHero()
 
 	Flipbook = CreateDefaultSubobject<UPaperFlipbookComponent>(TEXT("Flipbook"));
 	Flipbook->SetupAttachment(RootComponent);
-	// Root is the capsule center; sprites pivot at Bottom Center, so the
-	// frame's bottom edge lands on the capsule bottom (48 + 30 = 78).
-	Flipbook->SetRelativeLocation(FVector(0.f, 0.f, -78.f));
+	// PaperSprite pivots at Center_Center by default: a 96 cm frame on a
+	// 96 cm capsule needs no offset, both centers coincide.
+	Flipbook->SetRelativeLocation(FVector::ZeroVector);
 	Flipbook->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Flipbook->SetCastShadow(false);
 	// Ortho cameras break distance sorting of translucent sprites;
@@ -58,9 +65,11 @@ AEyesoreHero::AEyesoreHero()
 	SideViewCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("SideViewCamera"));
 	SideViewCamera->SetupAttachment(CameraBoom);
 	SideViewCamera->ProjectionMode = ECameraProjectionMode::Orthographic;
-	// UE interprets OrthoWidth as the view HEIGHT: 432 * 16:9 gives the
-	// intended 768 cm-wide side-scroller view, hero 96 cm readable.
+	// MaintainYFOV treats OrthoWidth as the view height and derives the
+	// width from the actual view rect, even when PIE resizes the viewport.
 	SideViewCamera->OrthoWidth = 432.f;
+	SideViewCamera->bOverrideAspectRatioAxisConstraint = true;
+	SideViewCamera->AspectRatioAxisConstraint = AspectRatio_MaintainYFOV;
 	SideViewCamera->bUsePawnControlRotation = false;
 
 	Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));
@@ -121,9 +130,12 @@ void AEyesoreHero::BeginPlay()
 		Health->OnDied.AddDynamic(this, &AEyesoreHero::HandleDied);
 	}
 
+	SpawnPoint = GetActorLocation();
 	ApplyDefaultMappingContext();
 	PlayFlipbook(IdleFlipbook, true);
 	SetMood(Mood);
+
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] camera: ortho height %.0f cm"), SideViewCamera->OrthoWidth);
 }
 
 void AEyesoreHero::PossessedBy(AController* NewController)
@@ -141,7 +153,10 @@ void AEyesoreHero::ApplyDefaultMappingContext()
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem =
 			ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 		{
-			Subsystem->AddMappingContext(DefaultContext, 0);
+			if (DefaultContext)
+			{
+				Subsystem->AddMappingContext(DefaultContext, 0);
+			}
 		}
 	}
 }
@@ -185,12 +200,17 @@ void AEyesoreHero::StartJump()
 		return;
 	}
 
-	// Coyote time: the ledge you just left still counts as ground.
-	if (CanJump() || CoyoteLeft > 0.f)
+	// Character::Jump rechecks CanJump on the next tick, so coyote
+	// jumps have to supply their impulse while the shell is falling.
+	if (CanJump())
 	{
 		Jump();
-		CoyoteLeft = 0.f;
 	}
+	else if (CoyoteLeft > 0.f)
+	{
+		LaunchCharacter(FVector(0.f, 0.f, GetCharacterMovement()->JumpZVelocity), false, true);
+	}
+	CoyoteLeft = 0.f;
 }
 
 void AEyesoreHero::StopJump()
@@ -214,6 +234,31 @@ void AEyesoreHero::StopFastFall()
 void AEyesoreHero::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (bIsDead)
+	{
+		return;
+	}
+	if (GetActorLocation().Z < SpawnPoint.Z - 720.0)
+	{
+		Health->ApplyDamage(Health->GetCurrentHealth());
+		return;
+	}
+	HitCooldown = FMath::Max(0.f, HitCooldown - DeltaSeconds);
+	if (bIsSlashing)
+	{
+		SlashTime += DeltaSeconds;
+		if (SlashTime <= 0.12f)
+		{
+			ResolveSlash();
+		}
+		if (SlashTime >= SlashDuration)
+		{
+			bIsSlashing = false;
+			UE_LOG(LogTemp, Display, TEXT("[eyesore] cut: %d"), SlashHits.Num());
+			SlashHits.Reset();
+		}
+	}
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	if (Move->IsFalling())
@@ -284,6 +329,7 @@ void AEyesoreHero::PlayFlipbook(UPaperFlipbook* NewFlipbook, bool bLoop)
 	Flipbook->Stop();
 	Flipbook->SetFlipbook(NewFlipbook);
 	Flipbook->SetLooping(bLoop);
+	Flipbook->SetPlayRate(1.f);
 	Flipbook->PlayFromStart();
 
 	// One line per state change: the state machine's paper trail.
@@ -292,13 +338,14 @@ void AEyesoreHero::PlayFlipbook(UPaperFlipbook* NewFlipbook, bool bLoop)
 
 void AEyesoreHero::UpdateFacing(float Horizontal)
 {
-	if (FMath::IsNearlyZero(Horizontal) || !Flipbook)
+	if (bIsSlashing || FMath::IsNearlyZero(Horizontal))
 	{
 		return;
 	}
 
 	// 180 degrees of yaw mirrors the sprite; normals stay intact.
-	Flipbook->SetRelativeRotation(FRotator(0.f, Horizontal > 0.f ? 0.f : 180.f, 0.f));
+	Facing = Horizontal > 0.f ? 1.0 : -1.0;
+	Flipbook->SetRelativeRotation(FRotator(0.f, Facing > 0.0 ? 0.f : 180.f, 0.f));
 }
 
 void AEyesoreHero::Slash()
@@ -309,40 +356,99 @@ void AEyesoreHero::Slash()
 	}
 
 	bIsSlashing = true;
+	SlashTime = 0.f;
+	SlashHits.Reset();
 	PlayFlipbook(SlashFlipbook, false);
+	if (SlashFlipbook)
+	{
+		Flipbook->SetPlayRate(SlashFlipbook->GetTotalDuration() / SlashDuration);
+	}
+	ResolveSlash();
+}
 
-	// One cut: everything the blade sweeps through dies. The swing is a
-	// sphere in front of the hero, mirrored with the sprite.
-	const float Dir = FMath::IsNearlyZero(Flipbook->GetRelativeRotation().Yaw) ? 1.f : -1.f;
-	const FVector Center = GetActorLocation() + FVector(Dir * 90.f, 0.f, 0.f);
-
-	FCollisionQueryParams Params;
-	Params.AddIgnoredActor(this);
+void AEyesoreHero::ResolveSlash()
+{
+	const FVector Origin = GetActorLocation();
+	const FVector Center = Origin + FVector(Facing * 62.0, 0.0, 0.0);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(EyesoreSlash), false, this);
 	TArray<FOverlapResult> Hits;
-	GetWorld()->OverlapMultiByChannel(Hits, Center, FQuat::Identity, ECC_Pawn,
-		FCollisionShape::MakeSphere(130.f), Params);
+	GetWorld()->OverlapMultiByObjectType(Hits, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeBox(FVector(62.0, 26.0, 43.0)), Params);
 
-	int32 Cut = 0;
 	for (const FOverlapResult& Hit : Hits)
 	{
-		if (UHealthComponent* Target = Hit.GetActor()
-			? Hit.GetActor()->FindComponentByClass<UHealthComponent>()
-			: nullptr)
+		AActor* Target = Hit.GetActor();
+		if (!IsValid(Target) || SlashHits.Contains(Target)
+			|| (Target->GetActorLocation().X - Origin.X) * Facing < 0.0)
 		{
-			// One cut: 100 damage. Phantoms die to it; the boss takes three.
-			Target->ApplyDamage(100.f);
-			++Cut;
+			continue;
 		}
-	}
-	UE_LOG(LogTemp, Display, TEXT("[eyesore] cut: %d"), Cut);
 
-	FTimerHandle Timer;
-	GetWorldTimerManager().SetTimer(Timer, [this]()
-	{
-		bIsSlashing = false;
-		UpdateAnimationState();
-	}, SlashDuration, false);
+		const AEyesoreBoss* Boss = Cast<AEyesoreBoss>(Target);
+		if (Boss ? !Boss->IsEncounterActive() : !Target->IsA<AWallGuard>())
+		{
+			continue;
+		}
+		UHealthComponent* TargetHealth = Target->FindComponentByClass<UHealthComponent>();
+		if (!TargetHealth || !TargetHealth->IsAlive())
+		{
+			continue;
+		}
+
+		FHitResult Wall;
+		if (GetWorld()->LineTraceSingleByObjectType(Wall, Origin, Target->GetActorLocation(),
+			FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+		{
+			continue;
+		}
+
+		// A sweep can return more than one component of the same target.
+		SlashHits.Add(Target);
+		TargetHealth->ApplyDamage(100.f);
+		UE_LOG(LogTemp, Display, TEXT("[eyesore] slash hit %s: %.0f HP"),
+			*Target->GetClass()->GetName(), TargetHealth->GetCurrentHealth());
+	}
 }
+
+void AEyesoreHero::SetControlEnabled(bool bEnabled)
+{
+	bControlEnabled = bEnabled;
+	if (!bEnabled)
+	{
+		StopJumping();
+		bWantsFastFall = false;
+		bIsSlashing = false;
+		SlashHits.Reset();
+		ConsumeMovementInputVector();
+		GetCharacterMovement()->StopMovementImmediately();
+		UpdateAnimationState();
+	}
+}
+
+float AEyesoreHero::GetHealthPercent() const
+{
+	return Health->GetHealthPercent();
+}
+
+bool AEyesoreHero::ReceiveEnemyHit(float Damage, double SourceX)
+{
+	if (!CanTakeEnemyHit() || Damage <= 0.f || HitCooldown > 0.f)
+	{
+		return false;
+	}
+
+	HitCooldown = 0.65f;
+	Health->ApplyDamage(Damage);
+	if (!bIsDead)
+	{
+		const double Away = GetActorLocation().X < SourceX ? -1.0 : 1.0;
+		LaunchCharacter(FVector(Away * 320.0, 0.0, 180.0), true, true);
+	}
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] hero health: %.0f / %.0f"),
+		Health->GetCurrentHealth(), Health->GetMaxHealth());
+	return true;
+}
+
 
 void AEyesoreHero::SetMood(EEyesoreMood NewMood)
 {
@@ -372,8 +478,7 @@ void AEyesoreHero::AddGhosts(int32 Amount)
 
 void AEyesoreHero::HandleHealthChanged(float NewHealth, float MaxHealth)
 {
-	// HUD arrives on Day 4; for now the mood tint is the readout.
-	SetMood(NewHealth < MaxHealth ? EEyesoreMood::Despair : Mood);
+	SetMood(NewHealth < MaxHealth ? EEyesoreMood::Despair : EEyesoreMood::Euphoric);
 }
 
 void AEyesoreHero::HandleDied(AActor* DeadActor)
@@ -384,10 +489,37 @@ void AEyesoreHero::HandleDied(AActor* DeadActor)
 	}
 
 	bIsDead = true;
-	SetMood(EEyesoreMood::Despair);
-	DisableInput(Cast<APlayerController>(GetController()));
+	SetControlEnabled(false);
+	SetActorEnableCollision(false);
 	GetCharacterMovement()->DisableMovement();
 	PlayFlipbook(DeathFlipbook, false);
 
 	UE_LOG(LogTemp, Display, TEXT("[eyesore] the shell stops. ghosts kept: %d"), Ghosts);
+	FTimerHandle RespawnTimer;
+	GetWorldTimerManager().SetTimer(RespawnTimer, this, &AEyesoreHero::Respawn, 0.85f, false);
+}
+
+void AEyesoreHero::Respawn()
+{
+	FVector Point = SpawnPoint;
+	if (AEyesoreGameMode* GameMode = GetWorld()->GetAuthGameMode<AEyesoreGameMode>())
+	{
+		Point = GameMode->GetRespawnPoint(SpawnPoint);
+	}
+	if (AEyesorePlayerController* PC = Cast<AEyesorePlayerController>(GetController()))
+	{
+		PC->ResetAfterDeath();
+	}
+
+	SetActorLocation(Point, false, nullptr, ETeleportType::TeleportPhysics);
+	Health->ResetHealth();
+	bIsDead = false;
+	SetControlEnabled(true);
+	HitCooldown = 1.f;
+	CoyoteLeft = 0.f;
+	UpdateFacing(1.f);
+	SetActorEnableCollision(true);
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	PlayFlipbook(IdleFlipbook, true);
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] respawn: X %.0f Z %.0f"), Point.X, Point.Z);
 }

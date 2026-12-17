@@ -48,7 +48,10 @@ public:
 	// The race and the dance own the input for a while; the run hands it
 	// back through the same flag.
 	UFUNCTION(BlueprintCallable, Category = "Input")
-	void SetControlEnabled(bool bEnabled) { bControlEnabled = bEnabled; }
+	void SetControlEnabled(bool bEnabled);
+	bool CanTakeEnemyHit() const { return bControlEnabled && !bIsDead; }
+	bool ReceiveEnemyHit(float Damage, double SourceX);
+	float GetHealthPercent() const;
 
 	UFUNCTION(BlueprintPure, Category = "Input")
 	bool IsControlEnabled() const { return bControlEnabled; }
@@ -68,6 +71,8 @@ protected:
 	void StartFastFall();
 	void StopFastFall();
 	void Slash();
+	void ResolveSlash();
+	void Respawn();
 
 	// --- visuals ---
 	void UpdateFacing(float Horizontal);
@@ -159,6 +164,11 @@ private:
 	bool bIsDead = false;
 
 	bool bIsSlashing = false;
+	float SlashTime = 0.f;
+	float HitCooldown = 0.f;
+	double Facing = 1.0;
+	FVector SpawnPoint = FVector::ZeroVector;
+	TSet<TWeakObjectPtr<AActor>> SlashHits;
 
 	bool bControlEnabled = true;
 };

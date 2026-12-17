@@ -12,6 +12,11 @@
 #include "EyesoreBoss.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Notifications/SProgressBar.h"
+#include "Widgets/Text/STextBlock.h"
 
 namespace
 {
@@ -38,17 +43,9 @@ AEyesorePlayerController::AEyesorePlayerController()
 		MoveAction = MoveFinder.Object;
 	}
 
-	static ConstructorHelpers::FObjectFinder<UInputAction> DanceLeftFinder(TEXT("/Game/Input/IA_DanceLeft.IA_DanceLeft"));
-	if (DanceLeftFinder.Succeeded()) { DanceLeftAction = DanceLeftFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UInputAction> DanceDownFinder(TEXT("/Game/Input/IA_DanceDown.IA_DanceDown"));
-	if (DanceDownFinder.Succeeded()) { DanceDownAction = DanceDownFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UInputAction> DanceUpFinder(TEXT("/Game/Input/IA_DanceUp.IA_DanceUp"));
-	if (DanceUpFinder.Succeeded()) { DanceUpAction = DanceUpFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UInputAction> DanceRightFinder(TEXT("/Game/Input/IA_DanceRight.IA_DanceRight"));
-	if (DanceRightFinder.Succeeded()) { DanceRightAction = DanceRightFinder.Object; }
+	// The dance segment is out of scope; its input actions are not shipped,
+	// so the four IA_Dance* references are not loaded here. The bindings
+	// below stay behind null checks and the dance simply never activates.
 }
 
 void AEyesorePlayerController::BeginPlay()
@@ -73,6 +70,22 @@ void AEyesorePlayerController::BeginPlay()
 	{
 		SetInputMode(FInputModeGameOnly());
 	}
+}
+
+void AEyesorePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
+	{
+		const TSharedPtr<SWidget> Widgets[] = { RunHUD, Menu, Cutscene, RaceWidget, DanceWidget, BossBar };
+		for (const TSharedPtr<SWidget>& Widget : Widgets)
+		{
+			if (Widget.IsValid())
+			{
+				Viewport->RemoveViewportWidgetContent(Widget.ToSharedRef());
+			}
+		}
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AEyesorePlayerController::SetupInputComponent()
@@ -109,6 +122,20 @@ void AEyesorePlayerController::SetupInputComponent()
 void AEyesorePlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (IsValid(Boss))
+	{
+		const float Health = Boss->GetHealthPercent();
+		if (BossBar.IsValid())
+		{
+			BossBar->SetHealth(Health);
+		}
+		if (Health <= 0.f)
+		{
+			EndBoss();
+			ShowVictory();
+		}
+	}
 
 	if (!bRacing)
 	{
@@ -178,31 +205,24 @@ void AEyesorePlayerController::Tick(float DeltaSeconds)
 			DanceWidget->SetState(Notes, DanceTime, DanceRound, DanceScore, LookNameFor(DanceRound));
 		}
 	}
-
-	if (BossBar.IsValid() && Boss)
-	{
-		BossBar->SetHealth(Boss->GetHealthPercent());
-		if (Boss->GetHealthPercent() <= 0.0f)
-		{
-			EndBoss();
-			UE_LOG(LogTemp, Display, TEXT("[eyesore] boss: it stops"));
-		}
-	}
 }
 
 void AEyesorePlayerController::StartBoss()
 {
 	TArray<AActor*> Found;
 	UGameplayStatics::GetAllActorsOfClass(this, AEyesoreBoss::StaticClass(), Found);
-	if (Found.Num() > 0)
+	if (Found.IsEmpty())
 	{
-		Boss = Cast<AEyesoreBoss>(Found[0]);
+		return;
 	}
 
-	if (GEngine && GEngine->GameViewport && Boss)
+	Boss = CastChecked<AEyesoreBoss>(Found[0]);
+	Boss->SetEncounterActive();
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
 	{
 		BossBar = SNew(SEyesoreBossBar);
-		GEngine->GameViewport->AddViewportWidgetContent(BossBar.ToSharedRef());
+		BossBar->SetVisibility(EVisibility::HitTestInvisible);
+		Viewport->AddViewportWidgetContent(BossBar.ToSharedRef());
 	}
 
 	UE_LOG(LogTemp, Display, TEXT("[eyesore] boss: it is waiting"));
@@ -210,7 +230,11 @@ void AEyesorePlayerController::StartBoss()
 
 void AEyesorePlayerController::EndBoss()
 {
-	Boss = nullptr;
+	if (Boss)
+	{
+		Boss->Destroy();
+		Boss = nullptr;
+	}
 
 	if (GEngine && GEngine->GameViewport && BossBar.IsValid())
 	{
@@ -380,45 +404,131 @@ void AEyesorePlayerController::StartRun()
 	if (GEngine && GEngine->GameViewport && Menu.IsValid())
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(Menu.ToSharedRef());
+		Menu.Reset();
 	}
 
+	ShowRunHUD();
 	SetInputMode(FInputModeGameOnly());
 	bShowMouseCursor = false;
 
 	UE_LOG(LogTemp, Display, TEXT("[eyesore] menu: run started"));
-
-	// The first slide: why she runs.
-	ShowCutscene(FText::FromString(TEXT(
-		"You wake on a floor that does not exist. The city hums. "
-		"You are a deranged android with a katana. Run.")));
 }
 
-void AEyesorePlayerController::ShowCutscene(const FText& Text)
+void AEyesorePlayerController::ShowRunHUD()
 {
-	if (!GEngine || !GEngine->GameViewport)
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (!Viewport || RunHUD.IsValid())
 	{
 		return;
 	}
 
-	Cutscene = SNew(SEyesoreCutscene);
-	Cutscene->SetText(Text);
+	RunHUD = SNew(SBox)
+		.Visibility(EVisibility::HitTestInvisible)
+		.HAlign(HAlign_Left)
+		.VAlign(VAlign_Top)
+		.Padding(FMargin(18.f))
+		[
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+			.BorderBackgroundColor(FLinearColor(0.025f, 0.02f, 0.06f, 0.9f))
+			.Padding(10.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SBox).WidthOverride(175.f).HeightOverride(12.f)
+					[
+						SNew(SProgressBar)
+						.FillColorAndOpacity(FLinearColor(0.95f, 0.36f, 0.63f))
+						.Percent_Lambda([this]() -> TOptional<float>
+						{
+							const AEyesoreHero* Hero = Cast<AEyesoreHero>(GetPawn());
+							return Hero ? Hero->GetHealthPercent() : 0.f;
+						})
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this]()
+					{
+						const AEyesoreHero* Hero = Cast<AEyesoreHero>(GetPawn());
+						return FText::Format(NSLOCTEXT("Eyesore", "HudGhosts", "SHARDS  {0}"),
+							Hero ? Hero->GetGhosts() : 0);
+					})
+				]
+			]
+		];
+	Viewport->AddViewportWidgetContent(RunHUD.ToSharedRef());
+}
+
+void AEyesorePlayerController::ShowVictory()
+{
+	bRunComplete = true;
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] boss defeated: run complete"));
+	ShowCutscene(NSLOCTEXT("Eyesore", "Victory", "The simulation opens. You made it out."));
+}
+
+void AEyesorePlayerController::ShowCutscene(const FText& Text)
+{
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (!Viewport)
+	{
+		return;
+	}
+
+	if (Cutscene.IsValid())
+	{
+		Viewport->RemoveViewportWidgetContent(Cutscene.ToSharedRef());
+	}
+	if (AEyesoreHero* Hero = Cast<AEyesoreHero>(GetPawn()))
+	{
+		Hero->SetControlEnabled(false);
+	}
+
+	Cutscene = SNew(SEyesoreCutscene)
+		.Line(Text)
+		.ButtonLabel(bRunComplete ? NSLOCTEXT("Eyesore", "Replay", "PLAY AGAIN")
+			: NSLOCTEXT("Eyesore", "Next", "NEXT"));
 	Cutscene->SetOnDone(FSimpleDelegate::CreateUObject(this, &AEyesorePlayerController::EndCutscene));
-	GEngine->GameViewport->AddViewportWidgetContent(Cutscene.ToSharedRef());
+	Viewport->AddViewportWidgetContent(Cutscene.ToSharedRef(), 10);
 
 	SetInputMode(FInputModeUIOnly());
+	// Slate can swallow the release of the key that walked us into the zone.
+	FlushPressedKeys();
 	bShowMouseCursor = true;
 }
 
 void AEyesorePlayerController::EndCutscene()
 {
-	if (GEngine && GEngine->GameViewport && Cutscene.IsValid())
+	if (bRunComplete)
 	{
-		GEngine->GameViewport->RemoveViewportWidgetContent(Cutscene.ToSharedRef());
+		UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)));
+		return;
+	}
+
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport(); Viewport && Cutscene.IsValid())
+	{
+		Viewport->RemoveViewportWidgetContent(Cutscene.ToSharedRef());
 		Cutscene.Reset();
 	}
 
+	if (AEyesoreHero* Hero = Cast<AEyesoreHero>(GetPawn()))
+	{
+		Hero->SetControlEnabled(true);
+	}
 	SetInputMode(FInputModeGameOnly());
 	bShowMouseCursor = false;
+}
+
+void AEyesorePlayerController::ResetAfterDeath()
+{
+	if (IsValid(Boss))
+	{
+		Boss->ResetEncounter();
+	}
+	EndCutscene();
+	FlushPressedKeys();
 }
 
 void AEyesorePlayerController::QuitGame()

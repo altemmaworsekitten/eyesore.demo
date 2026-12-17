@@ -3,19 +3,21 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-18
 
 ### Added
 
-- Race segment: pseudo-3D road, player car, traffic, steering, collision
-  slowdown (`SEyesoreRace`).
-- Dance segment: four lanes, random beat map, three looks (`SEyesoreDance`).
 - Boss: 300 HP, three phases, health bar (`AEyesoreBoss`, `SEyesoreBossBar`).
 - Katana: `IA_Slash` (J / right face button), 100 damage per cut.
 - Title menu (Slate): START, QUIT, controls line.
 - Two story slides: intro after START, boss on entering the Boss segment.
 - Project icon in a Blade Runner style (`Content/Branding`, removed with
   the rest of the generated art).
+
+### Removed
+
+- The race and dance segments are out of scope: no assets and no triggers.
+  Their code stays in the tree for reference.
 
 ### Changed
 

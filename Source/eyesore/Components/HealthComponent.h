@@ -27,6 +27,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Health")
 	void Heal(float Amount);
 
+	void ResetHealth();
+
 	UFUNCTION(BlueprintPure, Category = "Health")
 	bool IsAlive() const { return !bIsDead; }
 
@@ -38,6 +40,14 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Health")
 	float GetMaxHealth() const { return MaxHealth; }
+
+	// Bosses and elites start with more than the shell.
+	UFUNCTION(BlueprintCallable, Category = "Health")
+	void SetMaxHealth(float NewMax)
+	{
+		MaxHealth = FMath::Max(NewMax, 1.f);
+		CurrentHealth = MaxHealth;
+	}
 
 protected:
 	virtual void BeginPlay() override;

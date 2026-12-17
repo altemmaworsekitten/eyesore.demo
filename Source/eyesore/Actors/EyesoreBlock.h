@@ -19,6 +19,7 @@ public:
 	AEyesoreBlock();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	void ExtendRightEdge(double RightEdge);
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Paper")

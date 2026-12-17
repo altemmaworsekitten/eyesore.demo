@@ -7,16 +7,16 @@ class SEyesoreCutscene : public SCompoundWidget
 {
 public:
 	SLATE_BEGIN_ARGS(SEyesoreCutscene) {}
+		SLATE_ARGUMENT(FText, Line)
+		SLATE_ARGUMENT(FText, ButtonLabel)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
 
-	void SetText(FText InText) { Line = InText; }
 	void SetOnDone(FSimpleDelegate Delegate) { OnDone = Delegate; }
 
 private:
 	FReply NextClicked();
 
 	FSimpleDelegate OnDone;
-	FText Line;
 };

@@ -32,9 +32,11 @@ public:
 	void EndDance();
 	void StartBoss();
 	void EndBoss();
+	void ResetAfterDeath();
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupInputComponent() override;
 
@@ -54,6 +56,8 @@ protected:
 
 private:
 	void EndCutscene();
+	void ShowRunHUD();
+	void ShowVictory();
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> MoveAction;
@@ -70,12 +74,15 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> DanceRightAction;
 
+	TSharedPtr<SWidget> RunHUD;
 	TSharedPtr<SEyesoreMenu> Menu;
 	TSharedPtr<SEyesoreCutscene> Cutscene;
 	TSharedPtr<SEyesoreRace> RaceWidget;
 	TSharedPtr<SEyesoreDance> DanceWidget;
 	TSharedPtr<SEyesoreBossBar> BossBar;
+	UPROPERTY(Transient)
 	TObjectPtr<AEyesoreBoss> Boss;
+	bool bRunComplete = false;
 
 	bool bRacing = false;
 	float RaceSpeed = 0.f;

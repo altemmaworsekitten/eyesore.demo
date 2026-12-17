@@ -1,16 +1,34 @@
 # eyesore — status
 
-Updated 2026-12-17. Branch `wip`; `main` is still the old `v0.1.3` prototype.
+Updated 2026-12-18. Branch `wip` at v0.2.0; `main` still holds the old
+`v0.1.3` prototype.
 
 ## What this is
 
 Katana Zero-style 2D action prototype in Unreal Engine 5.8 + C++ (Paper2D).
 **Матоко** — a deranged android with a katana — runs out of the simulation.
-One linear level, four segments (katana run → pseudo-3D race → DDR dance
-battle → boss), a title menu and two static cut-scenes. Levels are authored
-in the editor from actor bricks; nothing spawns at runtime.
+One linear level, two segments (katana run → boss), a title menu and two
+static cut-scenes. Levels are authored in the editor from actor bricks;
+nothing spawns at runtime.
 
 ## Where it stands
+
+Art imported: 22 textures, 22 PaperSprites, 8 flipbooks under the names the
+code already references (`FB_Eyesore_*`, `FB_Phantom_Walk`, `FB_Boss_Idle`).
+Textures use `TC_VECTOR_DISPLACEMENTMAP`, `TF_NEAREST`, no mips. Build is
+green; headless run starts the hero in `FB_Eyesore_Idle`.
+
+Known gaps: the level is empty (the owner cleared it), so the art has no
+placement yet; the backdrop sprite is 1024x347 and will need scaling to
+cover the 3-screen run.
+
+Scope cut: the race and dance segments are out. Their code is still in the
+tree (`SEyesoreRace`, `SEyesoreDance`, `IA_Dance*`) but no assets are made
+and no triggers are placed; the level uses Run and Boss only.
+
+Build: `eyesoreEditor` compiles clean. Headless run boots the level and
+the game mode; the only errors are the expected missing-asset ones for the
+art that was dropped on purpose.
 
 Done:
 
@@ -32,21 +50,22 @@ Done:
 
 Not done yet:
 
-- **Art was dropped on purpose.** `Content/Art`, `Content/Animations`
-  and `Content/Branding` are removed; the owner is authoring the sprites,
-  flipbooks and icon by hand. `Content/Input` (controls) and
-  `Content/Maps/L_Eyesore` are kept so the project still starts.
-- Everything below is written but **not compiled or regenerated yet** -
-  the editor was open while it was authored. Do not rerun
-  `Tools/gen_assets.py` or `Tools/build_level.py`: they recreate the
-  dropped art and overwrite the level.
-- Race segment: pseudo-3D road, car, traffic, steering (`SEyesoreRace`).
-- Dance segment: DDR lanes, random beat map, three looks (`SEyesoreDance`).
+- **Art was dropped, then re-authored by hand** (Qwen/GLM sheets) and
+  imported by `Tools/import_art.py` from `/tmp/art`. `Content/Input`
+  (controls) and `Content/Maps/L_Eyesore` are kept so the project starts.
+- The segment code is compiled and smoke-tested headless. `Tools/build_level.py`
+  is the way the level is authored (run it after editing the bricks); do not
+  rerun `Tools/gen_assets.py` — it recreates the old dropped art.
+- Level placement: `L_Eyesore` holds 15 actors (5 slabs, 3 shards, backdrop,
+  phantom, 2 triggers, checkpoint, boss, PlayerStart); the backdrop is
+  stretched 3x to cover the 2304 cm run.
+- Music: no track yet (see below).
 - Boss: actor with 300 HP and three phases, health bar (`SEyesoreBossBar`),
   placed on the level past the Boss trigger.
 - Katana now deals 100, so phantoms die in one cut and the boss in three.
 - Respawn from checkpoint after death (checkpoint is stored, not used).
-- In-game screenshot proof of the new art (only headless logs so far).
+- In-game screenshot proof of the new art (only headless logs so far):
+  the editor window is not capturable from this session.
 
 ## Licensing
 
@@ -54,6 +73,27 @@ Not done yet:
   `CREDITS.md`, author `altemmaworsekitten`.
 - Hub repo: CC0.
 - Music: free-licensed tracks only; no copyrighted song in a public repo.
+
+## Hand-off: assets the owner provides
+
+| Asset | Frames | Cell | Notes |
+| --- | --- | --- | --- |
+| Matoko idle | 2 | 64x96 | katana at side |
+| Matoko run | 6 | 64x96 | full sprint cycle |
+| Matoko jump / fall | 1 + 1 | 64x96 | legs tucked / legs down |
+| Matoko slash | 2-3 | 64x96 | cyan arc |
+| Matoko death | 3 | 64x96 | collapse |
+| Phantom | 2 | 64x96 | dark armor, red visor |
+| Shard | 1 | 32x32 | cyan crystal |
+| Tile | 1 | 64x64 | seamless, neon top edge |
+| Backdrop | 1 | 1024x432 | night city, parallax |
+| Boss | 1-2 | 128x192 | dark armor, red visor, heavy blade |
+| Icon | 1 | 256x256 | Blade Runner mood |
+
+Import path: `Content/Art/Textures` (sheets), `Content/Art/Sprites/...`,
+`Content/Animations/Flipbooks/`. Names must match the `ConstructorHelpers`
+paths in `EyesoreHero`, `WallGuard`, `GhostFragment`, `EyesoreBlock`,
+`EyesoreBackdrop`, `EyesoreBoss`, or the references have to be repointed.
 
 ## Commands
 

@@ -15,6 +15,24 @@ AEyesoreSegmentTrigger::AEyesoreSegmentTrigger()
 	Zone->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore);
 }
 
+void AEyesoreSegmentTrigger::MovePastRunStart(const FVector& Start, const FVector& HeroExtent)
+{
+	if (Segment != EEyesoreSegment::Run || bFired)
+	{
+		return;
+	}
+
+	const FBox SpawnOverlap = Zone->Bounds.GetBox().ExpandBy(HeroExtent);
+	if (SpawnOverlap.IsInsideOrOn(Start))
+	{
+		// Leave room for a step before the capsule can touch the zone.
+		const FVector Offset(Start.X - SpawnOverlap.Min.X + 64.0, 0.0, 0.0);
+		AddActorWorldOffset(Offset);
+		UE_LOG(LogTemp, Display, TEXT("[eyesore] run trigger: X %.0f cm, spawn X %.0f cm"),
+			GetActorLocation().X, Start.X);
+	}
+}
+
 void AEyesoreSegmentTrigger::NotifyActorBeginOverlap(AActor* OtherActor)
 {
 	Super::NotifyActorBeginOverlap(OtherActor);

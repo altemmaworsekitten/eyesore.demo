@@ -9,11 +9,13 @@ void UHealthComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
+	ResetHealth();
+}
+
+void UHealthComponent::ResetHealth()
+{
 	CurrentHealth = MaxHealth;
 	bIsDead = false;
-
-	// Push the starting value to subscribers: a later HUD draws the bar
-	// before the first hit lands.
 	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
 }
 
@@ -25,11 +27,11 @@ void UHealthComponent::ApplyDamage(float Amount)
 	}
 
 	CurrentHealth = FMath::Clamp(CurrentHealth - Amount, 0.f, MaxHealth);
+	bIsDead = CurrentHealth <= 0.f;
 	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
 
-	if (CurrentHealth <= 0.f)
+	if (bIsDead)
 	{
-		bIsDead = true;
 		OnDied.Broadcast(GetOwner());
 	}
 }

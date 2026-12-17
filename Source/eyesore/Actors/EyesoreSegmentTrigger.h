@@ -25,6 +25,7 @@ class EYESORE_API AEyesoreSegmentTrigger : public AActor
 
 public:
 	AEyesoreSegmentTrigger();
+	void MovePastRunStart(const FVector& Start, const FVector& HeroExtent);
 
 	UFUNCTION(BlueprintPure, Category = "Segment")
 	EEyesoreSegment GetSegment() const { return Segment; }

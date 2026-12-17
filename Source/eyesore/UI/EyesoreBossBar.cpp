@@ -1,7 +1,7 @@
 #include "EyesoreBossBar.h"
 
 #include "Fonts/SlateFontInfo.h"
-#include "Rendering/SlateDrawElement.h"
+#include "Rendering/DrawElementTypes.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateBrush.h"
 

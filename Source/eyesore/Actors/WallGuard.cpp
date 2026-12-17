@@ -17,18 +17,21 @@ AWallGuard::AWallGuard()
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bConstrainToPlane = true;
 	Move->SetPlaneConstraintNormal(FVector(0.f, 1.f, 0.f));
-	// No AIController: CharacterMovement only ticks with this flag on.
+	// Patrol feeds CharacterMovement directly.
+	AutoPossessAI = EAutoPossessAI::Disabled;
 	Move->bRunPhysicsWithNoController = true;
+	Move->bSnapToPlaneAtStart = true;
+	Move->bOrientRotationToMovement = false;
+	bUseControllerRotationYaw = false;
 	Move->GravityScale = 1.75f;
 
-	// Overlap against Pawn so NotifyActorBeginOverlap fires on contact
-	// with the hero; WorldStatic stays Block so the guard keeps its floor.
+	// Pawns pass each other; solid level geometry still blocks movement.
 	GetCapsuleComponent()->SetGenerateOverlapEvents(true);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 
 	Flipbook = CreateDefaultSubobject<UPaperFlipbookComponent>(TEXT("Flipbook"));
 	Flipbook->SetupAttachment(RootComponent);
-	Flipbook->SetRelativeLocation(FVector(0.f, 0.f, -78.f)); // feet at the capsule bottom
+	Flipbook->SetRelativeLocation(FVector::ZeroVector); // 96 cm frame on a 96 cm capsule
 	Flipbook->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Flipbook->SetCastShadow(false);
 
@@ -44,6 +47,7 @@ void AWallGuard::BeginPlay()
 
 	StartLocation = GetActorLocation();
 	CooldownLeft = 0.f;
+	Health->OnDied.AddDynamic(this, &AWallGuard::HandleDied);
 
 	if (UCharacterMovementComponent* Move = GetCharacterMovement())
 	{
@@ -64,52 +68,52 @@ void AWallGuard::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (CooldownLeft > 0.f)
+	CooldownLeft -= DeltaSeconds;
+	if (CooldownLeft <= 0.f)
 	{
-		CooldownLeft -= DeltaSeconds;
-	}
-
-	if (!Health || !Health->IsAlive())
-	{
-		return;
-	}
-
-	// Patrol along X between StartLocation and StartLocation + PatrolDistance.
-	const float Offset = GetActorLocation().X - StartLocation.X;
-
-	if (bGoingRight && Offset >= PatrolDistance)
-	{
-		bGoingRight = false;
-	}
-	else if (!bGoingRight && Offset <= 0.f)
-	{
-		bGoingRight = true;
-	}
-
-	AddMovementInput(FVector::ForwardVector, bGoingRight ? 1.f : -1.f);
-
-	if (Flipbook)
-	{
-		Flipbook->SetRelativeRotation(FRotator(0.f, bGoingRight ? 0.f : 180.f, 0.f));
-		Flipbook->SetPlayRate(PatrolSpeed / 180.f);
-	}
-}
-
-void AWallGuard::NotifyActorBeginOverlap(AActor* OtherActor)
-{
-	Super::NotifyActorBeginOverlap(OtherActor);
-
-	if (CooldownLeft > 0.f)
-	{
-		return;
-	}
-
-	if (AEyesoreHero* Hero = Cast<AEyesoreHero>(OtherActor))
-	{
-		if (UHealthComponent* HeroHealth = Hero->FindComponentByClass<UHealthComponent>())
+		TArray<AActor*> Overlaps;
+		GetOverlappingActors(Overlaps, AEyesoreHero::StaticClass());
+		for (AActor* Actor : Overlaps)
 		{
-			HeroHealth->ApplyDamage(ContactDamage);
-			CooldownLeft = DamageCooldown;
+			if (CastChecked<AEyesoreHero>(Actor)->ReceiveEnemyHit(ContactDamage, GetActorLocation().X))
+			{
+				CooldownLeft = DamageCooldown;
+				break;
+			}
 		}
 	}
+
+	if (PatrolDistance <= 0.f || PatrolSpeed <= 0.f)
+	{
+		return;
+	}
+
+	// Look for a floor ahead before walking off an authored ledge.
+	const FVector Here = GetActorLocation();
+	const double Direction = bGoingRight ? 1.0 : -1.0;
+	const FVector Ahead = Here + FVector(Direction * 50.0, 0.0, 0.0);
+	FHitResult Floor;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(EyesorePatrol), false, this);
+	const bool bLedge = GetCharacterMovement()->IsMovingOnGround()
+		&& !GetWorld()->LineTraceSingleByObjectType(Floor, Ahead, Ahead - FVector(0.0, 0.0, 96.0),
+			FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+	const double Offset = Here.X - StartLocation.X;
+	if (bLedge || (bGoingRight ? Offset >= PatrolDistance : Offset <= 0.0))
+	{
+		bGoingRight = !bGoingRight;
+	}
+
+	AddMovementInput(FVector::ForwardVector, bGoingRight ? 1.f : -1.f, true);
+	Flipbook->SetRelativeRotation(FRotator(0.f, bGoingRight ? 0.f : 180.f, 0.f));
+	Flipbook->SetPlayRate(PatrolSpeed / 180.f);
+}
+
+void AWallGuard::HandleDied(AActor* DeadActor)
+{
+	SetActorEnableCollision(false);
+	GetCharacterMovement()->DisableMovement();
+	SetActorTickEnabled(false);
+	Flipbook->Stop();
+	Flipbook->SetSpriteColor(FLinearColor(0.25f, 0.25f, 0.35f, 1.f));
+	SetLifeSpan(0.35f);
 }

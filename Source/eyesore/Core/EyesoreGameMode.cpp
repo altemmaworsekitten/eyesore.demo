@@ -1,6 +1,8 @@
 #include "EyesoreGameMode.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Engine/GameViewportClient.h"
+#include "EngineUtils.h"
 
 #include "EyesoreHero.h"
 #include "EyesorePlayerController.h"
@@ -25,6 +27,23 @@ void AEyesoreGameMode::BeginPlay()
 	}
 }
 
+APawn* AEyesoreGameMode::SpawnDefaultPawnAtTransform_Implementation(
+	AController* NewPlayer, const FTransform& SpawnTransform)
+{
+	const UClass* PawnClass = GetDefaultPawnClassForController(NewPlayer);
+	if (const AEyesoreHero* Hero = PawnClass ? Cast<AEyesoreHero>(PawnClass->GetDefaultObject()) : nullptr)
+	{
+		float Radius, HalfHeight;
+		Hero->GetCapsuleComponent()->GetScaledCapsuleSize(Radius, HalfHeight);
+		for (TActorIterator<AEyesoreSegmentTrigger> Trigger(GetWorld()); Trigger; ++Trigger)
+		{
+			Trigger->MovePastRunStart(SpawnTransform.GetLocation(), FVector(Radius, Radius, HalfHeight));
+		}
+	}
+
+	return Super::SpawnDefaultPawnAtTransform_Implementation(NewPlayer, SpawnTransform);
+}
+
 void AEyesoreGameMode::EnterSegment(EEyesoreSegment NewSegment)
 {
 	CurrentSegment = NewSegment;
@@ -32,7 +51,13 @@ void AEyesoreGameMode::EnterSegment(EEyesoreSegment NewSegment)
 
 	if (AEyesorePlayerController* PC = GetWorld()->GetFirstPlayerController<AEyesorePlayerController>())
 	{
-		if (NewSegment == EEyesoreSegment::Race)
+		if (NewSegment == EEyesoreSegment::Run)
+		{
+			PC->ShowCutscene(FText::FromString(TEXT(
+				"You wake on a floor that does not exist. The city hums. "
+				"You are a deranged android with a katana. Run.")));
+		}
+		else if (NewSegment == EEyesoreSegment::Race)
 		{
 			PC->StartRace();
 		}

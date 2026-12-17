@@ -4,6 +4,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
 
 void SEyesoreCutscene::Construct(const FArguments& InArgs)
@@ -12,8 +13,10 @@ void SEyesoreCutscene::Construct(const FArguments& InArgs)
 	.HAlign(HAlign_Center)
 	.VAlign(VAlign_Center)
 	[
-		SNew(SBox)
-		.WidthOverride(900.f)
+		SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+		.BorderBackgroundColor(FLinearColor(0.025f, 0.02f, 0.06f, 0.95f))
+		.Padding(24.f)
 		[
 			SNew(SVerticalBox)
 
@@ -22,10 +25,10 @@ void SEyesoreCutscene::Construct(const FArguments& InArgs)
 			.Padding(FMargin(0.f, 0.f, 0.f, 40.f))
 			[
 				SNew(STextBlock)
-				.Text(Line)
+				.Text(InArgs._Line)
 				.Font(FSlateFontInfo(FCoreStyle::GetDefaultFont(), 28, TEXT("Regular")))
 				.ColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.88f, 0.95f)))
-				.AutoWrapText(true)
+				.WrapTextAt(560.f)
 			]
 
 			+ SVerticalBox::Slot()
@@ -35,7 +38,7 @@ void SEyesoreCutscene::Construct(const FArguments& InArgs)
 				.OnClicked(this, &SEyesoreCutscene::NextClicked)
 				[
 					SNew(STextBlock)
-					.Text(FText::FromString(TEXT("NEXT")))
+					.Text(InArgs._ButtonLabel)
 					.Font(FSlateFontInfo(FCoreStyle::GetDefaultFont(), 24, TEXT("Bold")))
 					.ColorAndOpacity(FSlateColor(FLinearColor(0.20f, 0.90f, 0.95f)))
 				]

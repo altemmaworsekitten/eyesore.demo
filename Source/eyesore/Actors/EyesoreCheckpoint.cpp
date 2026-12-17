@@ -19,15 +19,15 @@ void AEyesoreCheckpoint::NotifyActorBeginOverlap(AActor* OtherActor)
 {
 	Super::NotifyActorBeginOverlap(OtherActor);
 
-	// Reusable, but only the hero sets it.
-	if (!Cast<AEyesoreHero>(OtherActor))
+	const AEyesoreHero* Hero = Cast<AEyesoreHero>(OtherActor);
+	if (bActivated || !Hero || !Hero->CanTakeEnemyHit())
 	{
 		return;
 	}
-	bActivated = true;
 
 	if (AEyesoreGameMode* GameMode = GetWorld()->GetAuthGameMode<AEyesoreGameMode>())
 	{
+		bActivated = true;
 		GameMode->SetCheckpoint(GetActorLocation());
 	}
 }

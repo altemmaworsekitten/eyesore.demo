@@ -7,6 +7,7 @@
 class UPaperFlipbookComponent;
 class UPaperFlipbook;
 class UHealthComponent;
+class AEyesoreHero;
 
 // The thing at the end of the run. Three katana cuts kill it; it answers
 // with a shove whenever the shell gets close, faster in later phases.
@@ -22,6 +23,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Boss")
 	float GetHealthPercent() const;
+	bool IsEncounterActive() const;
+	void SetEncounterActive();
+	void ResetEncounter();
 
 protected:
 	virtual void BeginPlay() override;
@@ -45,5 +49,10 @@ protected:
 	float AttackRange = 170.f;
 
 private:
+	bool IsInAttackRange(const AEyesoreHero& Hero) const;
+	void SetWindup(bool bEnabled);
+
 	float AttackTimer = 0.f;
+	bool bEncounterActive = false;
+	bool bWindingUp = false;
 };
