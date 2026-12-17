@@ -1,10 +1,10 @@
-#include "MatokoBackdrop.h"
+#include "EyesoreBackdrop.h"
 
 #include "PaperSprite.h"
 #include "PaperSpriteComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
-AMatokoBackdrop::AMatokoBackdrop()
+AEyesoreBackdrop::AEyesoreBackdrop()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
@@ -20,7 +20,7 @@ AMatokoBackdrop::AMatokoBackdrop()
 	if (BackdropFinder.Succeeded()) { SpriteAsset = BackdropFinder.Object; }
 }
 
-void AMatokoBackdrop::OnConstruction(const FTransform& Transform)
+void AEyesoreBackdrop::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 

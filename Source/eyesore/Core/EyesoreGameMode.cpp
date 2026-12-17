@@ -1,12 +1,12 @@
-#include "MatokoGameMode.h"
+#include "EyesoreGameMode.h"
 
 #include "Engine/GameViewportClient.h"
 
 #include "GhostFragment.h"
-#include "MatokoBackdrop.h"
-#include "MatokoBlock.h"
-#include "MatokoHero.h"
-#include "MatokoPlayerController.h"
+#include "EyesoreBackdrop.h"
+#include "EyesoreBlock.h"
+#include "EyesoreHero.h"
+#include "EyesorePlayerController.h"
 #include "WallGuard.h"
 
 // One screen is OrthoWidth = 768 cm. The dream has three:
@@ -19,18 +19,18 @@ namespace
 	constexpr float BlockSize = 64.f;
 }
 
-AMatokoGameMode::AMatokoGameMode()
+AEyesoreGameMode::AEyesoreGameMode()
 {
-	DefaultPawnClass = AMatokoHero::StaticClass();
-	PlayerControllerClass = AMatokoPlayerController::StaticClass();
+	DefaultPawnClass = AEyesoreHero::StaticClass();
+	PlayerControllerClass = AEyesorePlayerController::StaticClass();
 }
 
-AMatokoBlock* AMatokoGameMode::SpawnBlock(float CenterX, float CenterZ, float WidthBlocks)
+AEyesoreBlock* AEyesoreGameMode::SpawnBlock(float CenterX, float CenterZ, float WidthBlocks)
 {
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	AMatokoBlock* Block = GetWorld()->SpawnActor<AMatokoBlock>(AMatokoBlock::StaticClass(), Params);
+	AEyesoreBlock* Block = GetWorld()->SpawnActor<AEyesoreBlock>(AEyesoreBlock::StaticClass(), Params);
 	if (Block)
 	{
 		Block->SetActorLocation(FVector(CenterX, 0.f, CenterZ));
@@ -39,7 +39,7 @@ AMatokoBlock* AMatokoGameMode::SpawnBlock(float CenterX, float CenterZ, float Wi
 	return Block;
 }
 
-void AMatokoGameMode::BeginPlay()
+void AEyesoreGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
@@ -91,11 +91,11 @@ void AMatokoGameMode::BeginPlay()
 	// The night panorama behind everything: level-wide, one screen tall,
 	// parked behind the play plane (camera sits on -Y and looks along +Y,
 	// translucent sprites sort by distance to it).
-	AMatokoBackdrop* Backdrop = GetWorld()->SpawnActor<AMatokoBackdrop>(
-		AMatokoBackdrop::StaticClass(), FVector(3.f * ScreenWidth / 2.f, 150.f, 48.f),
+	AEyesoreBackdrop* Backdrop = GetWorld()->SpawnActor<AEyesoreBackdrop>(
+		AEyesoreBackdrop::StaticClass(), FVector(3.f * ScreenWidth / 2.f, 150.f, 48.f),
 		FRotator::ZeroRotator, Params);
 
-	UE_LOG(LogTemp, Display, TEXT("[matoko] dream assembled: %d slabs, %d fragments, guard %s, backdrop %s"),
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] dream assembled: %d slabs, %d fragments, guard %s, backdrop %s"),
 		Blocks, Fragments, Guard ? TEXT("on patrol") : TEXT("missing"),
 		Backdrop ? TEXT("up") : TEXT("missing"));
 

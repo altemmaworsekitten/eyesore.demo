@@ -1,7 +1,7 @@
 #include "GhostFragment.h"
 
 #include "Components/SphereComponent.h"
-#include "MatokoHero.h"
+#include "EyesoreHero.h"
 #include "PaperSprite.h"
 #include "PaperSpriteComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -59,7 +59,7 @@ void AGhostFragment::NotifyActorBeginOverlap(AActor* OtherActor)
 {
 	Super::NotifyActorBeginOverlap(OtherActor);
 
-	if (AMatokoHero* Hero = Cast<AMatokoHero>(OtherActor))
+	if (AEyesoreHero* Hero = Cast<AEyesoreHero>(OtherActor))
 	{
 		Hero->AddGhosts(GhostValue);
 

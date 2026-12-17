@@ -11,7 +11,7 @@ class USphereComponent;
 // A shard of somebody's ghost, still humming. The shelled city is
 // full of them; the hero collects them and feels briefly euphoric.
 UCLASS()
-class MATOKO_API AGhostFragment : public AActor
+class EYESORE_API AGhostFragment : public AActor
 {
 	GENERATED_BODY()
 

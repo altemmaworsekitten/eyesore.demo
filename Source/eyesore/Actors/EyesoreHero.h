@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
-#include "MatokoHero.generated.h"
+#include "EyesoreHero.generated.h"
 
 class UPaperFlipbookComponent;
 class UPaperFlipbook;
@@ -17,19 +17,19 @@ struct FInputActionValue;
 // Euphoric: warm tint. Despair: cold blue. Picking a ghost fragment
 // brings mania back; taking damage or dying drains it away.
 UENUM(BlueprintType)
-enum class EMatokoMood : uint8
+enum class EEyesoreMood : uint8
 {
 	Euphoric UMETA(DisplayName = "Euphoric"),
 	Despair UMETA(DisplayName = "Despair")
 };
 
 UCLASS()
-class MATOKO_API AMatokoHero : public ACharacter
+class EYESORE_API AEyesoreHero : public ACharacter
 {
 	GENERATED_BODY()
 
 public:
-	AMatokoHero();
+	AEyesoreHero();
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -40,10 +40,10 @@ public:
 	int32 GetGhosts() const { return Ghosts; }
 
 	UFUNCTION(BlueprintCallable, Category = "Mood")
-	void SetMood(EMatokoMood NewMood);
+	void SetMood(EEyesoreMood NewMood);
 
 	UFUNCTION(BlueprintPure, Category = "Mood")
-	EMatokoMood GetMood() const { return Mood; }
+	EEyesoreMood GetMood() const { return Mood; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -125,7 +125,7 @@ protected:
 	int32 Ghosts = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Mood")
-	EMatokoMood Mood = EMatokoMood::Euphoric;
+	EEyesoreMood Mood = EEyesoreMood::Euphoric;
 
 private:
 	UPROPERTY(Transient)

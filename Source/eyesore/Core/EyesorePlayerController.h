@@ -2,15 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
-#include "MatokoPlayerController.generated.h"
+#include "EyesorePlayerController.generated.h"
 
 UCLASS()
-class MATOKO_API AMatokoPlayerController : public APlayerController
+class EYESORE_API AEyesorePlayerController : public APlayerController
 {
 	GENERATED_BODY()
 
 public:
-	AMatokoPlayerController();
+	AEyesorePlayerController();
 
 protected:
 	virtual void BeginPlay() override;

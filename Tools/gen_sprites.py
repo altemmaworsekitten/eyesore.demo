@@ -1,291 +1,286 @@
 #!/usr/bin/env python3
-"""Generate placeholder pixel-art sheets for the matoko dream proto.
+"""Draw the pixel-art sheets for the eyesore dream.
 
-Palette is ENA-ish: teal hero, magenta phantasm, cold navy city.
-Sheets land in Content/Art/Textures and are imported by
-Tools/gen_assets.py inside the editor.
+Style: thermoptic-suit hero (pale shell, cyan visor), magenta phantasm,
+cold indigo city. Frames are 64x96 at PPU 1, so the hero reads at 96 cm
+tall in a 432 cm view.
+
+Sheets land in Content/Art/Textures and are imported by Tools/gen_assets.py
+inside the editor.
 
 Run:  python3 Tools/gen_sprites.py
 """
 
 from pathlib import Path
+import random
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "Content" / "Art" / "Textures"
 OUT.mkdir(parents=True, exist_ok=True)
 
-# palette
-TEAL = (42, 165, 160, 255)
-TEAL_DARK = (26, 110, 108, 255)
-NAVY = (27, 42, 74, 255)
-NAVY_DEEP = (14, 21, 38, 255)
-PALE = (240, 230, 210, 255)
-MAGENTA = (184, 58, 160, 255)
-MAGENTA_DARK = (120, 30, 105, 255)
-CYAN = (88, 176, 200, 255)
-GHOST = (191, 232, 255, 255)
+# Bump on every art revision: stamped as an invisible corner pixel on every
+# sheet so the engine's content-hash DDC cache rebuilds the derived data.
+ART_VERSION = 4
+
+# ---- palette -------------------------------------------------------------
+SHELL = (226, 236, 248, 255)      # hero suit, pale thermoptic white
+SHELL_SHADE = (148, 168, 198, 255)
+VISOR = (96, 214, 228, 255)       # cyan glow
+VISOR_HI = (190, 246, 255, 255)
+INK = (16, 20, 38, 255)           # outline / near-black navy
+SUIT_DARK = (38, 46, 74, 255)
+ACCENT = (255, 110, 188, 255)     # ENA magenta accent
+
+PHANTOM = (196, 74, 178, 255)     # guard body
+PHANTOM_DARK = (110, 32, 96, 255)
+PHANTOM_EYE = (255, 226, 120, 255)
+
+GHOST = (168, 232, 255, 255)
 GHOST_CORE = (255, 255, 255, 255)
-HOLLOW = (10, 14, 26, 255)
-BONE = (210, 205, 200, 255)
 
-W, H = 32, 48
+STONE = (26, 32, 58, 255)
+STONE_HI = (48, 58, 96, 255)
+STONE_LO = (12, 16, 32, 255)
+MOSS = (72, 190, 178, 255)
 
-# Bump on every art revision: this value is stamped as an invisible
-# corner pixel on every sheet, busting the engine's content-hash DDC
-# cache so derived texture data is rebuilt with current settings.
-ART_VERSION = 3
+NIGHT_TOP = (10, 12, 30, 255)
+NIGHT_MID = (24, 28, 58, 255)
+NIGHT_LO = (44, 40, 84, 255)
+WINDOW = (126, 224, 232, 255)
+WINDOW_WARM = (255, 196, 120, 255)
+MOON = (238, 240, 255, 255)
+
+W, H = 64, 96
 
 
 def stamp_version(img):
-    img.putpixel((img.width - 1, 0), (0, 0, 0, ART_VERSION % 255 or 1))
+    img.putpixel((0, 0), (ART_VERSION, 0, 0, 255))
 
 
-def sheet(frames, path):
-    img = Image.new("RGBA", (W * len(frames), H), (0, 0, 0, 0))
+def sheet(frames, path, w=W, h=H):
+    img = Image.new("RGBA", (w * len(frames), h), (0, 0, 0, 0))
     for i, frame in enumerate(frames):
-        img.paste(frame, (i * W, 0))
+        img.paste(frame, (i * w, 0))
     stamp_version(img)
     img.save(path)
-    print(f"wrote {path} ({len(frames)} frames)")
+    print(f"wrote {path} ({img.width}x{img.height}, {len(frames)} frames)")
 
 
-def blank():
-    return Image.new("RGBA", (W, H), (0, 0, 0, 0))
+def limb(d, p0, p1, width, color):
+    d.line([p0, p1], fill=INK, width=width + 3)
+    d.line([p0, p1], fill=color, width=width)
 
 
-def px(img, x, y, c, w=1, h=1):
-    ImageDraw_rect(img, x, y, w, h, c)
+def block(d, box, fill, outline=INK, width=2):
+    d.rectangle(box, fill=fill, outline=outline, width=width)
 
 
-def ImageDraw_rect(img, x, y, w, h, c):
-    for row in range(y, y + h):
-        for col in range(x, x + w):
-            if 0 <= col < W and 0 <= row < H:
-                img.putpixel((col, row), c)
+# ---- hero ----------------------------------------------------------------
+def hero(pose, phase=0.0):
+    """pose: idle | run | jump | fall | death. phase drives the gait."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
 
+    if pose == "death":
+        # the shell stops: folded forward, visor dark
+        block(d, (16, 66, 52, 84), SUIT_DARK)
+        block(d, (20, 58, 44, 70), SHELL)
+        d.ellipse([24, 44, 44, 62], fill=SHELL, outline=INK, width=2)
+        d.rectangle([34, 50, 42, 56], fill=INK)
+        d.line([(28, 48), (32, 52), (28, 56)], fill=INK, width=2)
+        limb(d, (20, 84), (8, 92), 6, SHELL_SHADE)
+        limb(d, (46, 84), (58, 92), 6, SHELL_SHADE)
+        stamp_version(img)
+        return img
 
-def hero_frame(leg_phase=0, bob=0, arms="down", eyes="normal", legs="stand"):
-    """Assemble one Matoko frame. leg_phase -1..1 for run cycle."""
-    img = blank()
-    body_y = 22 + bob
+    bob = 0
+    hip = (32, 54)
+    shoulder = (32, 28)
 
-    # hair + head
-    ImageDraw_rect(img, 8, 4, 16, 7, NAVY)
-    ImageDraw_rect(img, 10, 9, 12, 9, PALE)
-    # ENA asymmetry: one big eye, one small eye
-    if eyes == "x":
-        ImageDraw_rect(img, 12, 13, 3, 3, HOLLOW)
-        ImageDraw_rect(img, 19, 13, 4, 3, HOLLOW)
-        ImageDraw_rect(img, 13, 14, 1, 1, PALE)
-        ImageDraw_rect(img, 20, 14, 2, 1, PALE)
-    else:
-        ImageDraw_rect(img, 12, 13, 3, 4, NAVY_DEEP)
-        ImageDraw_rect(img, 19, 13, 4, 3, NAVY_DEEP)
-        ImageDraw_rect(img, 13, 13, 1, 1, (255, 255, 255, 255))
-        ImageDraw_rect(img, 20, 13, 1, 1, (255, 255, 255, 255))
-    # mouth: a too-happy little step-smile
-    ImageDraw_rect(img, 16, 20, 2, 1, NAVY_DEEP)
-    ImageDraw_rect(img, 18, 19, 1, 1, NAVY_DEEP)
+    if pose == "run":
+        swing = int(10 * (1 if phase >= 0.5 else -1))
+        leg_a = [(hip[0] - 2, hip[1]), (hip[0] - 2 - swing, 92)]
+        leg_b = [(hip[0] + 2, hip[1]), (hip[0] + 2 + swing, 92)]
+        arm_a = [(shoulder[0] - 2, shoulder[1] + 2), (shoulder[0] - 2 + swing, 48)]
+        arm_b = [(shoulder[0] + 2, shoulder[1] + 2), (shoulder[0] + 2 - swing, 48)]
+        bob = 2 if phase >= 0.5 else 0
+    elif pose == "jump":
+        leg_a = [(hip[0] - 2, hip[1]), (hip[0] - 8, 74)]
+        leg_b = [(hip[0] + 2, hip[1]), (hip[0] + 10, 70)]
+        arm_a = [(shoulder[0] - 2, shoulder[1] + 2), (shoulder[0] - 12, 16)]
+        arm_b = [(shoulder[0] + 2, shoulder[1] + 2), (shoulder[0] + 12, 14)]
+    elif pose == "fall":
+        leg_a = [(hip[0] - 2, hip[1]), (hip[0] - 10, 88)]
+        leg_b = [(hip[0] + 2, hip[1]), (hip[0] + 8, 90)]
+        arm_a = [(shoulder[0] - 2, shoulder[1] + 2), (shoulder[0] - 14, 12)]
+        arm_b = [(shoulder[0] + 2, shoulder[1] + 2), (shoulder[0] + 14, 12)]
+    else:  # idle
+        leg_a = [(hip[0] - 2, hip[1]), (hip[0] - 4, 92)]
+        leg_b = [(hip[0] + 2, hip[1]), (hip[0] + 6, 92)]
+        arm_a = [(shoulder[0] - 2, shoulder[1] + 2), (shoulder[0] - 8, 50)]
+        arm_b = [(shoulder[0] + 2, shoulder[1] + 2), (shoulder[0] + 10, 50)]
+        bob = 1 if phase >= 0.5 else 0
 
-    # torso: teal shell with a magenta seam
-    ImageDraw_rect(img, 10, body_y, 12, 12, TEAL)
-    ImageDraw_rect(img, 10, body_y, 12, 3, MAGENTA)
-    ImageDraw_rect(img, 10, body_y + 11, 12, 1, TEAL_DARK)
+    hip = (hip[0], hip[1] - bob)
+    shoulder = (shoulder[0], shoulder[1] - bob)
 
-    # arms
-    if arms == "up":
-        ImageDraw_rect(img, 7, body_y - 2, 3, 8, TEAL_DARK)
-        ImageDraw_rect(img, 22, body_y - 2, 3, 8, TEAL_DARK)
-    else:
-        ImageDraw_rect(img, 7, body_y + 1, 3, 9, TEAL_DARK)
-        ImageDraw_rect(img, 22, body_y + 1, 3, 9, TEAL_DARK)
+    # far limbs first so the near ones overlap
+    limb(d, (hip[0] - 2, hip[1]), (leg_a[1][0], leg_a[1][1] - bob), 6, SHELL_SHADE)
+    limb(d, (shoulder[0] - 2, shoulder[1] + 2), (arm_a[1][0], arm_a[1][1] - bob), 5, SHELL_SHADE)
 
-    # legs
-    leg_top = body_y + 12
-    if legs == "tuck":
-        ImageDraw_rect(img, 11, leg_top, 4, 6, NAVY)
-        ImageDraw_rect(img, 17, leg_top, 4, 6, NAVY)
-    elif legs == "split":
-        ImageDraw_rect(img, 9, leg_top, 4, 9, NAVY)
-        ImageDraw_rect(img, 19, leg_top, 4, 9, NAVY)
-    elif legs == "gone":
-        pass  # death frame: nothing below the seam
-    elif leg_phase == 0:
-        ImageDraw_rect(img, 11, leg_top, 4, 10, NAVY)
-        ImageDraw_rect(img, 17, leg_top, 4, 10, NAVY)
-    elif leg_phase > 0:
-        ImageDraw_rect(img, 13, leg_top, 4, 10, NAVY)
-        ImageDraw_rect(img, 17, leg_top, 4, 7, NAVY)
-    else:
-        ImageDraw_rect(img, 11, leg_top, 4, 7, NAVY)
-        ImageDraw_rect(img, 15, leg_top, 4, 10, NAVY)
+    # torso
+    block(d, (22, shoulder[1] - 2, 42, hip[1] + 4), SHELL)
+    d.rectangle((22, shoulder[1] - 2, 42, shoulder[1] + 6), fill=SHELL_SHADE)
+    d.rectangle((30, hip[1] - 4, 36, hip[1] + 2), fill=ACCENT)   # belt light
 
+    # head + visor
+    d.ellipse([22, shoulder[1] - 24, 44, shoulder[1] - 2], fill=SHELL, outline=INK, width=2)
+    visor_box = (30, shoulder[1] - 19, 44, shoulder[1] - 12)
+    d.rectangle(visor_box, fill=VISOR)
+    d.rectangle((32, shoulder[1] - 18, 36, shoulder[1] - 14), fill=VISOR_HI)
+
+    # near limbs
+    limb(d, (hip[0] + 2, hip[1]), (leg_b[1][0], leg_b[1][1] - bob), 6, SHELL)
+    limb(d, (shoulder[0] + 2, shoulder[1] + 2), (arm_b[1][0], arm_b[1][1] - bob), 5, SHELL)
+
+    stamp_version(img)
     return img
 
 
-def make_hero_sheets():
-    # idle: two frames of breathing
-    idle = [hero_frame(bob=0), hero_frame(bob=1)]
-    sheet(idle, OUT / "T_Matoko_Idle.png")
+# ---- guard ---------------------------------------------------------------
+def guard(phase=0):
+    """A phantasm on patrol: no legs, a torn cloak, one eye."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    bob = 2 if phase % 2 else 0
+    top = 10 + bob
 
-    # run: six frames, legs alternating, slight bob
-    run = [
-        hero_frame(leg_phase=0, bob=0),
-        hero_frame(leg_phase=1, bob=0),
-        hero_frame(leg_phase=0, bob=1),
-        hero_frame(leg_phase=-1, bob=0),
-        hero_frame(leg_phase=0, bob=1),
-        hero_frame(leg_phase=1, bob=0),
-    ]
-    sheet(run, OUT / "T_Matoko_Run.png")
+    # cloak: wide shoulders tapering into tatters
+    d.polygon([(14, top + 18), (50, top + 18), (54, top + 62),
+               (44, top + 58), (38, top + 66), (30, top + 60), (22, top + 68), (12, top + 60)],
+              fill=PHANTOM, outline=INK)
+    d.polygon([(20, top + 24), (44, top + 24), (46, top + 52), (32, top + 46), (18, top + 54)],
+              fill=PHANTOM_DARK)
 
-    sheet([hero_frame(legs="tuck", arms="up")], OUT / "T_Matoko_Jump.png")
-    sheet([hero_frame(legs="split", arms="up")], OUT / "T_Matoko_Fall.png")
+    # head
+    d.ellipse([22, top, 44, top + 20], fill=PHANTOM, outline=INK, width=2)
+    d.ellipse([28, top + 6, 38, top + 14], fill=PHANTOM_EYE)
+    d.ellipse([31, top + 8, 34, top + 11], fill=INK)
 
-    # death: the shell stops, eyes go hollow, legs dissolve
-    sheet([hero_frame(eyes="x", legs="gone", bob=2)], OUT / "T_Matoko_Death.png")
+    # arms: thin, too long
+    limb(d, (16, top + 24), (8, top + 44 + bob), 4, PHANTOM_DARK)
+    limb(d, (48, top + 24), (58, top + 42 - bob), 4, PHANTOM_DARK)
 
-
-def guard_frame(phase):
-    """City phantasm: magenta, one hollow eye, a wavy ghost tail."""
-    img = blank()
-    body_y = 20
-
-    ImageDraw_rect(img, 10, 4, 12, 7, MAGENTA_DARK)
-    ImageDraw_rect(img, 11, 9, 10, 9, PALE)
-    # one big hollow eye
-    ImageDraw_rect(img, 14, 12, 5, 4, HOLLOW)
-    # no mouth. it does not need one.
-
-    ImageDraw_rect(img, 10, body_y, 12, 14, MAGENTA)
-    ImageDraw_rect(img, 10, body_y, 12, 2, MAGENTA_DARK)
-
-    # ghost tail: 3 teeth offset by phase
-    tail_y = body_y + 14
-    for i in range(4):
-        off = ((phase + i) % 4) - 1
-        drop = 1 if off else 0
-        ImageDraw_rect(img, 11 + i * 3, tail_y + drop, 3, 5 - 2 * drop, MAGENTA)
-
+    stamp_version(img)
     return img
 
 
-def make_guard_sheet():
-    sheet([guard_frame(p) for p in range(4)], OUT / "T_Guard_Walk.png")
-
-
-def make_ghost():
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    # a humming shard: blob + core + two dot eyes
-    ImageDraw_rect(img, 3, 3, 10, 9, GHOST)
-    ImageDraw_rect(img, 5, 2, 6, 1, GHOST)
-    ImageDraw_rect(img, 2, 5, 1, 5, GHOST)
-    ImageDraw_rect(img, 13, 5, 1, 5, GHOST)
-    ImageDraw_rect(img, 6, 5, 4, 4, GHOST_CORE)
-    ImageDraw_rect(img, 6, 5, 1, 1, HOLLOW)
-    ImageDraw_rect(img, 9, 5, 1, 1, HOLLOW)
-    # little tail flicker
-    ImageDraw_rect(img, 5, 12, 2, 2, GHOST)
-    ImageDraw_rect(img, 9, 13, 2, 1, GHOST)
+# ---- ghost fragment ------------------------------------------------------
+def ghost():
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(16, 3), (26, 16), (16, 29), (6, 16)], fill=GHOST, outline=INK)
+    d.polygon([(16, 9), (22, 16), (16, 23), (10, 16)], fill=GHOST_CORE)
     stamp_version(img)
-    img.save(OUT / "T_Ghost.png")
-    print(f"wrote {OUT / 'T_Ghost.png'} (1 frame)")
+    return img
 
 
-def make_tile():
-    img = Image.new("RGBA", (64, 64))
-    ImageDraw_rect(img, 0, 0, 64, 64, NAVY_DEEP)
-    ImageDraw_rect(img, 0, 0, 64, 6, (43, 74, 107, 255))
-    ImageDraw_rect(img, 0, 0, 64, 2, CYAN)      # cold top light
-    ImageDraw_rect(img, 31, 2, 1, 62, (10, 15, 26, 255))  # seam between slabs
-    # the floor watches back
-    ImageDraw_rect(img, 46, 30, 6, 4, HOLLOW)
-    ImageDraw_rect(img, 47, 31, 1, 1, CYAN)
-    ImageDraw_rect(img, 50, 31, 1, 1, CYAN)
+# ---- tile ----------------------------------------------------------------
+def tile():
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    block(d, (0, 0, 63, 63), STONE)
+    d.rectangle((0, 0, 63, 6), fill=STONE_HI)
+    d.rectangle((0, 58, 63, 63), fill=STONE_LO)
+    d.rectangle((0, 0, 6, 63), fill=STONE_HI)
+    d.rectangle((58, 0, 63, 63), fill=STONE_LO)
+    rng = random.Random(7)
+    for _ in range(26):
+        x, y = rng.randrange(8, 56), rng.randrange(10, 54)
+        d.point((x, y), fill=STONE_HI if rng.random() < 0.5 else STONE_LO)
+    for x in range(8, 56, 8):        # moss creeping along the top edge
+        d.point((x, 6), fill=MOSS)
+        d.point((x + 3, 7), fill=MOSS)
     stamp_version(img)
-    img.save(OUT / "T_Tile.png")
-    print(f"wrote {OUT / 'T_Tile.png'} (1 frame)")
+    return img
 
 
-def make_background():
-    """Night city panorama: gradient sky, lit skyscrapers, a huge moon,
-    and a couple of things that should not be floating there."""
-    BW, BH = 3200, 432
-    img = Image.new("RGBA", (BW, BH))
+# ---- background ----------------------------------------------------------
+def background():
+    w, h = 3200, 432
+    img = Image.new("RGBA", (w, h), NIGHT_TOP)
+    d = ImageDraw.Draw(img)
 
-    # sky gradient: near-black zenith to violet horizon
-    for y in range(BH):
-        t = y / BH
-        c = (
-            int(8 + 32 * t),
-            int(5 + 15 * t),
-            int(18 + 42 * t),
-            255,
-        )
-        for x in range(0, BW):
-            img.putpixel((x, y), c)
+    # vertical gradient
+    for y in range(h):
+        t = y / (h - 1)
+        if t < 0.55:
+            k = t / 0.55
+            c = tuple(int(NIGHT_TOP[i] + (NIGHT_MID[i] - NIGHT_TOP[i]) * k) for i in range(3))
+        else:
+            k = (t - 0.55) / 0.45
+            c = tuple(int(NIGHT_MID[i] + (NIGHT_LO[i] - NIGHT_MID[i]) * k) for i in range(3))
+        d.line([(0, y), (w, y)], fill=c + (255,))
 
-    # the moon, too big, watching
-    mx, my, r = 1800, 120, 58
-    for y in range(my - r, my + r):
-        for x in range(mx - r, mx + r):
-            if (x - mx) ** 2 + (y - my) ** 2 <= r * r:
-                img.putpixel((x, y), (232, 226, 214, 255))
-    for cx, cy, cr in ((1782, 98, 7), (1822, 138, 5), (1770, 152, 4)):
-        for y in range(cy - cr, cy + cr):
-            for x in range(cx - cr, cx + cr):
-                if (x - cx) ** 2 + (y - cy) ** 2 <= cr * cr:
-                    img.putpixel((x, y), (206, 198, 186, 255))
+    rng = random.Random(11)
+    for _ in range(420):             # stars
+        x, y = rng.randrange(w), rng.randrange(int(h * 0.6))
+        d.point((x, y), fill=(220, 230, 255, 255) if rng.random() < 0.6 else WINDOW)
 
-    # skyscrapers: silhouettes with sparse teal windows
-    import random
-    rng = random.Random(1337)
+    # too-big moon
+    d.ellipse([2380, 40, 2680, 340], fill=MOON)
+    d.ellipse([2430, 80, 2470, 120], fill=(208, 214, 240, 255))
+    d.ellipse([2560, 220, 2600, 260], fill=(208, 214, 240, 255))
+
+    # skyline: two depth layers
     x = 0
-    while x < BW:
-        w = min(rng.randint(40, 130), BW - x - 2)
-        h = rng.randint(120, 320)
-        top = BH - h
-        for y in range(top, BH):
-            for xx in range(x, x + w):
-                img.putpixel((xx, y), (12, 10, 26, 255))
-        # windows
-        for wy in range(top + 8, BH - 6, 14):
-            for wx in range(x + 6, x + w - 6, 10):
-                if rng.random() < 0.3:
-                    img.putpixel((wx, wy), (42, 165, 160, 255))
-                    if rng.random() < 0.5:
-                        img.putpixel((wx + 1, wy), (42, 165, 160, 255))
-        x += w + rng.randint(4, 18)
+    while x < w:
+        bw = rng.randrange(60, 150)
+        bh = rng.randrange(120, 300)
+        d.rectangle([x, h - bh, x + bw, h], fill=(14, 18, 38, 255))
+        for wy in range(h - bh + 12, h - 10, 16):
+            for wx in range(x + 8, x + bw - 8, 14):
+                if rng.random() < 0.28:
+                    d.rectangle([wx, wy, wx + 5, wy + 7],
+                                fill=(WINDOW if rng.random() < 0.7 else WINDOW_WARM))
+        x += bw + rng.randrange(8, 30)
 
-    # surreal floaters: a hollow ring and a lone eye
-    ex, ey, er = 560, 150, 26
-    for y in range(ey - er, ey + er):
-        for x in range(ex - er, ex + er):
-            d2 = (x - ex) ** 2 + (y - ey) ** 2
-            if er * er * 0.55 <= d2 <= er * er:
-                img.putpixel((x, y), (184, 58, 160, 255))
-    for y in range(ey - 8, ey + 8):
-        for x in range(ex - 8, ex + 8):
-            if (x - ex) ** 2 + (y - ey) ** 2 <= 64:
-                img.putpixel((x, y), (10, 14, 26, 255))
-    img.putpixel((ex, ey), (191, 232, 255, 255))
+    x = 0
+    while x < w:                     # near layer, taller and darker
+        bw = rng.randrange(90, 190)
+        bh = rng.randrange(200, 400)
+        d.rectangle([x, h - bh, x + bw, h], fill=(8, 10, 24, 255))
+        d.rectangle([x, h - bh, x + bw, h - bh + 4], fill=(20, 26, 52, 255))
+        for wy in range(h - bh + 18, h - 12, 20):
+            for wx in range(x + 10, x + bw - 10, 18):
+                if rng.random() < 0.2:
+                    d.rectangle([wx, wy, wx + 6, wy + 9], fill=WINDOW)
+        x += bw + rng.randrange(4, 20)
 
-    # floating shards high up
-    for sx, sy in ((300, 90), (340, 70), (1180, 60), (2050, 250), (620, 300)):
-        for y in range(sy, sy + 5):
-            for x in range(sx, sx + 5):
-                img.putpixel((x, y), (191, 232, 255, 160))
+    # fog band so the towers do not end abruptly
+    for y in range(h - 90, h):
+        a = int(120 * (y - (h - 90)) / 90)
+        d.line([(0, y), (w, y)], fill=(NIGHT_MID[0], NIGHT_MID[1], NIGHT_MID[2], a))
 
     stamp_version(img)
-    img.save(OUT / "T_Background.png")
-    print(f"wrote {OUT / 'T_Background.png'} (1 frame)")
+    return img
+
+
+def make_all():
+    sheet([hero("idle", 0.0), hero("idle", 0.5)], OUT / "T_Eyesore_Idle.png")
+    sheet([hero("run", i / 6) for i in range(6)], OUT / "T_Eyesore_Run.png")
+    sheet([hero("jump")], OUT / "T_Eyesore_Jump.png")
+    sheet([hero("fall")], OUT / "T_Eyesore_Fall.png")
+    sheet([hero("death")], OUT / "T_Eyesore_Death.png")
+    sheet([guard(i) for i in range(4)], OUT / "T_Guard_Walk.png")
+    sheet([ghost()], OUT / "T_Ghost.png", w=32, h=32)
+    sheet([tile()], OUT / "T_Tile.png", w=64, h=64)
+    bg = background()
+    stamp_version(bg)
+    bg.save(OUT / "T_Background.png")
+    print(f"wrote {OUT / 'T_Background.png'} ({bg.width}x{bg.height})")
 
 
 if __name__ == "__main__":
-    make_hero_sheets()
-    make_guard_sheet()
-    make_ghost()
-    make_tile()
-    make_background()
-    print("done ->", OUT)
+    make_all()

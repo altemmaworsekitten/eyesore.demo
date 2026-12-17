@@ -1,14 +1,14 @@
 using UnrealBuildTool;
 using System.Collections.Generic;
 
-public class matokoTarget : TargetRules
+public class eyesoreTarget : TargetRules
 {
-	public matokoTarget(TargetInfo Target) : base(Target)
+	public eyesoreTarget(TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
 
-		ExtraModuleNames.Add("matoko");
+		ExtraModuleNames.Add("eyesore");
 	}
 }

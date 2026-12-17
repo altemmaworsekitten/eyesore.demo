@@ -1,4 +1,4 @@
-#include "MatokoHero.h"
+#include "EyesoreHero.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -15,7 +15,7 @@
 #include "PaperFlipbookComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
-AMatokoHero::AMatokoHero()
+AEyesoreHero::AEyesoreHero()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
@@ -77,23 +77,23 @@ AMatokoHero::AMatokoHero()
 	static ConstructorHelpers::FObjectFinder<UInputAction> FastFallFinder(TEXT("/Game/Input/IA_FastFall.IA_FastFall"));
 	if (FastFallFinder.Succeeded()) { FastFallAction = FastFallFinder.Object; }
 
-	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> IdleFinder(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Idle.FB_Matoko_Idle"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> IdleFinder(TEXT("/Game/Animations/Flipbooks/FB_Eyesore_Idle.FB_Eyesore_Idle"));
 	if (IdleFinder.Succeeded()) { IdleFlipbook = IdleFinder.Object; }
 
-	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> RunFinder(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Run.FB_Matoko_Run"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> RunFinder(TEXT("/Game/Animations/Flipbooks/FB_Eyesore_Run.FB_Eyesore_Run"));
 	if (RunFinder.Succeeded()) { RunFlipbook = RunFinder.Object; }
 
-	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> JumpFinder2(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Jump.FB_Matoko_Jump"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> JumpFinder2(TEXT("/Game/Animations/Flipbooks/FB_Eyesore_Jump.FB_Eyesore_Jump"));
 	if (JumpFinder2.Succeeded()) { JumpFlipbook = JumpFinder2.Object; }
 
-	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> FallFinder(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Fall.FB_Matoko_Fall"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> FallFinder(TEXT("/Game/Animations/Flipbooks/FB_Eyesore_Fall.FB_Eyesore_Fall"));
 	if (FallFinder.Succeeded()) { FallFlipbook = FallFinder.Object; }
 
-	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> DeathFinder(TEXT("/Game/Animations/Flipbooks/FB_Matoko_Death.FB_Matoko_Death"));
+	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> DeathFinder(TEXT("/Game/Animations/Flipbooks/FB_Eyesore_Death.FB_Eyesore_Death"));
 	if (DeathFinder.Succeeded()) { DeathFlipbook = DeathFinder.Object; }
 }
 
-void AMatokoHero::OnConstruction(const FTransform& Transform)
+void AEyesoreHero::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
@@ -104,14 +104,14 @@ void AMatokoHero::OnConstruction(const FTransform& Transform)
 	}
 }
 
-void AMatokoHero::BeginPlay()
+void AEyesoreHero::BeginPlay()
 {
 	Super::BeginPlay();
 
 	if (Health)
 	{
-		Health->OnHealthChanged.AddDynamic(this, &AMatokoHero::HandleHealthChanged);
-		Health->OnDied.AddDynamic(this, &AMatokoHero::HandleDied);
+		Health->OnHealthChanged.AddDynamic(this, &AEyesoreHero::HandleHealthChanged);
+		Health->OnDied.AddDynamic(this, &AEyesoreHero::HandleDied);
 	}
 
 	ApplyDefaultMappingContext();
@@ -119,7 +119,7 @@ void AMatokoHero::BeginPlay()
 	SetMood(Mood);
 }
 
-void AMatokoHero::PossessedBy(AController* NewController)
+void AEyesoreHero::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);
 
@@ -127,7 +127,7 @@ void AMatokoHero::PossessedBy(AController* NewController)
 	ApplyDefaultMappingContext();
 }
 
-void AMatokoHero::ApplyDefaultMappingContext()
+void AEyesoreHero::ApplyDefaultMappingContext()
 {
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
@@ -139,21 +139,21 @@ void AMatokoHero::ApplyDefaultMappingContext()
 	}
 }
 
-void AMatokoHero::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+void AEyesoreHero::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
 	if (UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
-		Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AMatokoHero::Move);
-		Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AMatokoHero::StartJump);
-		Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &AMatokoHero::StopJump);
-		Input->BindAction(FastFallAction, ETriggerEvent::Triggered, this, &AMatokoHero::StartFastFall);
-		Input->BindAction(FastFallAction, ETriggerEvent::Completed, this, &AMatokoHero::StopFastFall);
+		Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AEyesoreHero::Move);
+		Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AEyesoreHero::StartJump);
+		Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &AEyesoreHero::StopJump);
+		Input->BindAction(FastFallAction, ETriggerEvent::Triggered, this, &AEyesoreHero::StartFastFall);
+		Input->BindAction(FastFallAction, ETriggerEvent::Completed, this, &AEyesoreHero::StopFastFall);
 	}
 }
 
-void AMatokoHero::Move(const FInputActionValue& Value)
+void AEyesoreHero::Move(const FInputActionValue& Value)
 {
 	if (bIsDead)
 	{
@@ -170,7 +170,7 @@ void AMatokoHero::Move(const FInputActionValue& Value)
 	UpdateFacing(Axis.X);
 }
 
-void AMatokoHero::StartJump()
+void AEyesoreHero::StartJump()
 {
 	if (bIsDead)
 	{
@@ -185,22 +185,22 @@ void AMatokoHero::StartJump()
 	}
 }
 
-void AMatokoHero::StopJump()
+void AEyesoreHero::StopJump()
 {
 	StopJumping();
 }
 
-void AMatokoHero::StartFastFall()
+void AEyesoreHero::StartFastFall()
 {
 	bWantsFastFall = true;
 }
 
-void AMatokoHero::StopFastFall()
+void AEyesoreHero::StopFastFall()
 {
 	bWantsFastFall = false;
 }
 
-void AMatokoHero::Tick(float DeltaSeconds)
+void AEyesoreHero::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
@@ -221,13 +221,13 @@ void AMatokoHero::Tick(float DeltaSeconds)
 	if (!FMath::IsNearlyEqual(Move->GravityScale, TargetGravity))
 	{
 		Move->GravityScale = TargetGravity;
-		UE_LOG(LogTemp, Display, TEXT("[matoko] gravity: %.2f"), TargetGravity);
+		UE_LOG(LogTemp, Display, TEXT("[eyesore] gravity: %.2f"), TargetGravity);
 	}
 
 	UpdateAnimationState();
 }
 
-void AMatokoHero::UpdateAnimationState()
+void AEyesoreHero::UpdateAnimationState()
 {
 	if (bIsDead)
 	{
@@ -262,7 +262,7 @@ void AMatokoHero::UpdateAnimationState()
 	}
 }
 
-void AMatokoHero::PlayFlipbook(UPaperFlipbook* NewFlipbook, bool bLoop)
+void AEyesoreHero::PlayFlipbook(UPaperFlipbook* NewFlipbook, bool bLoop)
 {
 	if (!NewFlipbook || !Flipbook)
 	{
@@ -276,10 +276,10 @@ void AMatokoHero::PlayFlipbook(UPaperFlipbook* NewFlipbook, bool bLoop)
 	Flipbook->PlayFromStart();
 
 	// One line per state change: the state machine's paper trail.
-	UE_LOG(LogTemp, Display, TEXT("[matoko] state: %s"), *NewFlipbook->GetName());
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] state: %s"), *NewFlipbook->GetName());
 }
 
-void AMatokoHero::UpdateFacing(float Horizontal)
+void AEyesoreHero::UpdateFacing(float Horizontal)
 {
 	if (FMath::IsNearlyZero(Horizontal) || !Flipbook)
 	{
@@ -290,7 +290,7 @@ void AMatokoHero::UpdateFacing(float Horizontal)
 	Flipbook->SetRelativeRotation(FRotator(0.f, Horizontal > 0.f ? 0.f : 180.f, 0.f));
 }
 
-void AMatokoHero::SetMood(EMatokoMood NewMood)
+void AEyesoreHero::SetMood(EEyesoreMood NewMood)
 {
 	Mood = NewMood;
 
@@ -300,29 +300,29 @@ void AMatokoHero::SetMood(EMatokoMood NewMood)
 	}
 
 	// ENA mood tint: warm mania, cold blue emptiness.
-	const FLinearColor Tint = (Mood == EMatokoMood::Euphoric)
+	const FLinearColor Tint = (Mood == EEyesoreMood::Euphoric)
 		? FLinearColor(1.00f, 0.95f, 0.85f, 1.f)
 		: FLinearColor(0.50f, 0.60f, 1.00f, 1.f);
 	Flipbook->SetSpriteColor(Tint);
 
-	UE_LOG(LogTemp, Display, TEXT("[matoko] mood: %s"), *UEnum::GetValueAsString(Mood));
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] mood: %s"), *UEnum::GetValueAsString(Mood));
 }
 
-void AMatokoHero::AddGhosts(int32 Amount)
+void AEyesoreHero::AddGhosts(int32 Amount)
 {
 	Ghosts += Amount;
-	SetMood(EMatokoMood::Euphoric);
+	SetMood(EEyesoreMood::Euphoric);
 
-	UE_LOG(LogTemp, Display, TEXT("[matoko] ghosts collected: %d"), Ghosts);
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] ghosts collected: %d"), Ghosts);
 }
 
-void AMatokoHero::HandleHealthChanged(float NewHealth, float MaxHealth)
+void AEyesoreHero::HandleHealthChanged(float NewHealth, float MaxHealth)
 {
 	// HUD arrives on Day 4; for now the mood tint is the readout.
-	SetMood(NewHealth < MaxHealth ? EMatokoMood::Despair : Mood);
+	SetMood(NewHealth < MaxHealth ? EEyesoreMood::Despair : Mood);
 }
 
-void AMatokoHero::HandleDied(AActor* DeadActor)
+void AEyesoreHero::HandleDied(AActor* DeadActor)
 {
 	if (bIsDead)
 	{
@@ -330,10 +330,10 @@ void AMatokoHero::HandleDied(AActor* DeadActor)
 	}
 
 	bIsDead = true;
-	SetMood(EMatokoMood::Despair);
+	SetMood(EEyesoreMood::Despair);
 	DisableInput(Cast<APlayerController>(GetController()));
 	GetCharacterMovement()->DisableMovement();
 	PlayFlipbook(DeathFlipbook, false);
 
-	UE_LOG(LogTemp, Display, TEXT("[matoko] the shell stops. ghosts kept: %d"), Ghosts);
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] the shell stops. ghosts kept: %d"), Ghosts);
 }

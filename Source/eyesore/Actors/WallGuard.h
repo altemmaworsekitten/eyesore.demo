@@ -11,7 +11,7 @@ class UHealthComponent;
 // A city phantasm on patrol: it does not chase, it just happens to be
 // everywhere you wanted to walk. Contact hurts, with a cooldown.
 UCLASS()
-class MATOKO_API AWallGuard : public ACharacter
+class EYESORE_API AWallGuard : public ACharacter
 {
 	GENERATED_BODY()
 

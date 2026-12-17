@@ -1,12 +1,12 @@
-# Generates all Content assets for the matoko project inside the editor:
+# Generates all Content assets for the eyesore project inside the editor:
 #   textures (from Content/Art/Textures PNGs made by Tools/gen_sprites.py)
 #   -> PaperSprites (one per frame) -> PaperFlipbooks,
 #   -> Enhanced Input assets (IA_Move, IA_Jump, IMC_Default with
 #      keyboard + gamepad bindings, left stick dead zone 0.2),
-#   -> the L_Matoko map with a PlayerStart.
+#   -> the L_Eyesore map with a PlayerStart.
 #
 # Run:
-#   Engine/Binaries/Linux/UnrealEditor-Cmd matoko.uproject \
+#   Engine/Binaries/Linux/UnrealEditor-Cmd eyesore.uproject \
 #     -run=pythonscript -script=<repo>/Tools/gen_assets.py
 #          -stdout -unattended -nopause -nosplash
 import unreal
@@ -123,11 +123,11 @@ for junk in ("/Game/Input/IA_Probe", "/Game/Input/IA_Probe2", "/Game/Input/IMC_P
 
 # ---- textures ------------------------------------------------------------
 textures = {
-    "Idle": import_texture("T_Matoko_Idle.png", "T_Matoko_Idle"),
-    "Run": import_texture("T_Matoko_Run.png", "T_Matoko_Run"),
-    "Jump": import_texture("T_Matoko_Jump.png", "T_Matoko_Jump"),
-    "Fall": import_texture("T_Matoko_Fall.png", "T_Matoko_Fall"),
-    "Death": import_texture("T_Matoko_Death.png", "T_Matoko_Death"),
+    "Idle": import_texture("T_Eyesore_Idle.png", "T_Eyesore_Idle"),
+    "Run": import_texture("T_Eyesore_Run.png", "T_Eyesore_Run"),
+    "Jump": import_texture("T_Eyesore_Jump.png", "T_Eyesore_Jump"),
+    "Fall": import_texture("T_Eyesore_Fall.png", "T_Eyesore_Fall"),
+    "Death": import_texture("T_Eyesore_Death.png", "T_Eyesore_Death"),
     "Guard": import_texture("T_Guard_Walk.png", "T_Guard_Walk"),
     "Ghost": import_texture("T_Ghost.png", "T_Ghost"),
     "Tile": import_texture("T_Tile.png", "T_Tile"),
@@ -144,11 +144,11 @@ def sheet_sprites(texture, count, name_fmt, folder="Hero"):
             for i in range(count)]
 
 
-idle = sheet_sprites(textures["Idle"], 2, "SPR_Matoko_Idle_%d")
-run = sheet_sprites(textures["Run"], 6, "SPR_Matoko_Run_%d")
-jump = [make_sprite("SPR_Matoko_Jump_0", textures["Jump"], 0, 0, FW, FH)]
-fall = [make_sprite("SPR_Matoko_Fall_0", textures["Fall"], 0, 0, FW, FH)]
-death = [make_sprite("SPR_Matoko_Death_0", textures["Death"], 0, 0, FW, FH)]
+idle = sheet_sprites(textures["Idle"], 2, "SPR_Eyesore_Idle_%d")
+run = sheet_sprites(textures["Run"], 6, "SPR_Eyesore_Run_%d")
+jump = [make_sprite("SPR_Eyesore_Jump_0", textures["Jump"], 0, 0, FW, FH)]
+fall = [make_sprite("SPR_Eyesore_Fall_0", textures["Fall"], 0, 0, FW, FH)]
+death = [make_sprite("SPR_Eyesore_Death_0", textures["Death"], 0, 0, FW, FH)]
 guard = sheet_sprites(textures["Guard"], 4, "SPR_Guard_Walk_%d", folder="Guard")
 ghost = [make_sprite("SPR_Ghost", textures["Ghost"], 0, 0, 16, 16, folder="Pickups")]
 tile = [make_sprite("SPR_Tile", textures["Tile"], 0, 0, 64, 64, folder="Environment")]
@@ -160,11 +160,11 @@ ok("sprites", lambda: f"idle={len(idle)} run={len(run)} jump={len(jump)} fall={l
                        f"background={1 if background else 0}")
 
 # ---- flipbooks -----------------------------------------------------------
-make_flipbook("FB_Matoko_Idle", idle, fps=4)
-make_flipbook("FB_Matoko_Run", run, fps=10)
-make_flipbook("FB_Matoko_Jump", jump, fps=1)
-make_flipbook("FB_Matoko_Fall", fall, fps=1)
-make_flipbook("FB_Matoko_Death", death, fps=1)
+make_flipbook("FB_Eyesore_Idle", idle, fps=4)
+make_flipbook("FB_Eyesore_Run", run, fps=10)
+make_flipbook("FB_Eyesore_Jump", jump, fps=1)
+make_flipbook("FB_Eyesore_Fall", fall, fps=1)
+make_flipbook("FB_Eyesore_Death", death, fps=1)
 make_flipbook("FB_Guard_Walk", guard, fps=8)
 ok("flipbooks", lambda: "6 created")
 
@@ -219,7 +219,7 @@ back = imc.get_editor_property("default_key_mappings").get_editor_property("mapp
 ok("input", lambda: f"mappings={len(back)} move={unreal.InputActionValueType.AXIS2D == ia_move.get_editor_property('value_type')}")
 
 # ---- map -----------------------------------------------------------------
-map_path = "/Game/Maps/L_Matoko"
+map_path = "/Game/Maps/L_Eyesore"
 if EAL.does_asset_exist(map_path):
     unreal.EditorLevelLibrary.load_level(map_path)
 else:

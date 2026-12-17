@@ -1,12 +1,12 @@
-#include "MatokoPlayerController.h"
+#include "EyesorePlayerController.h"
 
-AMatokoPlayerController::AMatokoPlayerController()
+AEyesorePlayerController::AEyesorePlayerController()
 {
 	// No cursor in the dream: keyboard and gamepad only.
 	bShowMouseCursor = false;
 }
 
-void AMatokoPlayerController::BeginPlay()
+void AEyesorePlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 

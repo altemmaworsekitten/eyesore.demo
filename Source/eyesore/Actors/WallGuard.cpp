@@ -3,7 +3,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HealthComponent.h"
-#include "MatokoHero.h"
+#include "EyesoreHero.h"
 #include "PaperFlipbook.h"
 #include "PaperFlipbookComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -104,7 +104,7 @@ void AWallGuard::NotifyActorBeginOverlap(AActor* OtherActor)
 		return;
 	}
 
-	if (AMatokoHero* Hero = Cast<AMatokoHero>(OtherActor))
+	if (AEyesoreHero* Hero = Cast<AEyesoreHero>(OtherActor))
 	{
 		if (UHealthComponent* HeroHealth = Hero->FindComponentByClass<UHealthComponent>())
 		{

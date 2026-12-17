@@ -8,7 +8,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthChanged, float, NewHealth,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDied, AActor*, DeadActor);
 
 UCLASS(ClassGroup = (Paper), meta = (BlueprintSpawnableComponent))
-class MATOKO_API UHealthComponent : public UActorComponent
+class EYESORE_API UHealthComponent : public UActorComponent
 {
 	GENERATED_BODY()
 

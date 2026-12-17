@@ -1,17 +1,17 @@
 using UnrealBuildTool;
 
-public class matoko : ModuleRules
+public class eyesore : ModuleRules
 {
-	public matoko(ReadOnlyTargetRules Target) : base(Target)
+	public eyesore(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		// Sources are grouped by role; the bare class names in #include
 		// keep resolving through these paths. UBT resolves relative
 		// include paths against <project>/Source, not the module dir.
-		PrivateIncludePaths.Add("matoko/Core");
-		PrivateIncludePaths.Add("matoko/Actors");
-		PrivateIncludePaths.Add("matoko/Components");
+		PrivateIncludePaths.Add("eyesore/Core");
+		PrivateIncludePaths.Add("eyesore/Actors");
+		PrivateIncludePaths.Add("eyesore/Components");
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{

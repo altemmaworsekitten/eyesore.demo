@@ -1,11 +1,11 @@
-#include "MatokoBlock.h"
+#include "EyesoreBlock.h"
 
 #include "Components/BoxComponent.h"
 #include "PaperSprite.h"
 #include "PaperSpriteComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
-AMatokoBlock::AMatokoBlock()
+AEyesoreBlock::AEyesoreBlock()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
@@ -31,7 +31,7 @@ AMatokoBlock::AMatokoBlock()
 	if (TileFinder.Succeeded()) { SpriteAsset = TileFinder.Object; }
 }
 
-void AMatokoBlock::OnConstruction(const FTransform& Transform)
+void AEyesoreBlock::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
