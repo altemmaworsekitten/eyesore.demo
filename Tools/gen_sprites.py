@@ -31,11 +31,21 @@ BONE = (210, 205, 200, 255)
 
 W, H = 32, 48
 
+# Bump on every art revision: this value is stamped as an invisible
+# corner pixel on every sheet, busting the engine's content-hash DDC
+# cache so derived texture data is rebuilt with current settings.
+ART_VERSION = 3
+
+
+def stamp_version(img):
+    img.putpixel((img.width - 1, 0), (0, 0, 0, ART_VERSION % 255 or 1))
+
 
 def sheet(frames, path):
     img = Image.new("RGBA", (W * len(frames), H), (0, 0, 0, 0))
     for i, frame in enumerate(frames):
         img.paste(frame, (i * W, 0))
+    stamp_version(img)
     img.save(path)
     print(f"wrote {path} ({len(frames)} frames)")
 
@@ -178,6 +188,7 @@ def make_ghost():
     # little tail flicker
     ImageDraw_rect(img, 5, 12, 2, 2, GHOST)
     ImageDraw_rect(img, 9, 13, 2, 1, GHOST)
+    stamp_version(img)
     img.save(OUT / "T_Ghost.png")
     print(f"wrote {OUT / 'T_Ghost.png'} (1 frame)")
 
@@ -192,8 +203,83 @@ def make_tile():
     ImageDraw_rect(img, 46, 30, 6, 4, HOLLOW)
     ImageDraw_rect(img, 47, 31, 1, 1, CYAN)
     ImageDraw_rect(img, 50, 31, 1, 1, CYAN)
+    stamp_version(img)
     img.save(OUT / "T_Tile.png")
     print(f"wrote {OUT / 'T_Tile.png'} (1 frame)")
+
+
+def make_background():
+    """Night city panorama: gradient sky, lit skyscrapers, a huge moon,
+    and a couple of things that should not be floating there."""
+    BW, BH = 3200, 432
+    img = Image.new("RGBA", (BW, BH))
+
+    # sky gradient: near-black zenith to violet horizon
+    for y in range(BH):
+        t = y / BH
+        c = (
+            int(8 + 32 * t),
+            int(5 + 15 * t),
+            int(18 + 42 * t),
+            255,
+        )
+        for x in range(0, BW):
+            img.putpixel((x, y), c)
+
+    # the moon, too big, watching
+    mx, my, r = 1800, 120, 58
+    for y in range(my - r, my + r):
+        for x in range(mx - r, mx + r):
+            if (x - mx) ** 2 + (y - my) ** 2 <= r * r:
+                img.putpixel((x, y), (232, 226, 214, 255))
+    for cx, cy, cr in ((1782, 98, 7), (1822, 138, 5), (1770, 152, 4)):
+        for y in range(cy - cr, cy + cr):
+            for x in range(cx - cr, cx + cr):
+                if (x - cx) ** 2 + (y - cy) ** 2 <= cr * cr:
+                    img.putpixel((x, y), (206, 198, 186, 255))
+
+    # skyscrapers: silhouettes with sparse teal windows
+    import random
+    rng = random.Random(1337)
+    x = 0
+    while x < BW:
+        w = min(rng.randint(40, 130), BW - x - 2)
+        h = rng.randint(120, 320)
+        top = BH - h
+        for y in range(top, BH):
+            for xx in range(x, x + w):
+                img.putpixel((xx, y), (12, 10, 26, 255))
+        # windows
+        for wy in range(top + 8, BH - 6, 14):
+            for wx in range(x + 6, x + w - 6, 10):
+                if rng.random() < 0.3:
+                    img.putpixel((wx, wy), (42, 165, 160, 255))
+                    if rng.random() < 0.5:
+                        img.putpixel((wx + 1, wy), (42, 165, 160, 255))
+        x += w + rng.randint(4, 18)
+
+    # surreal floaters: a hollow ring and a lone eye
+    ex, ey, er = 560, 150, 26
+    for y in range(ey - er, ey + er):
+        for x in range(ex - er, ex + er):
+            d2 = (x - ex) ** 2 + (y - ey) ** 2
+            if er * er * 0.55 <= d2 <= er * er:
+                img.putpixel((x, y), (184, 58, 160, 255))
+    for y in range(ey - 8, ey + 8):
+        for x in range(ex - 8, ex + 8):
+            if (x - ex) ** 2 + (y - ey) ** 2 <= 64:
+                img.putpixel((x, y), (10, 14, 26, 255))
+    img.putpixel((ex, ey), (191, 232, 255, 255))
+
+    # floating shards high up
+    for sx, sy in ((300, 90), (340, 70), (1180, 60), (2050, 250), (620, 300)):
+        for y in range(sy, sy + 5):
+            for x in range(sx, sx + 5):
+                img.putpixel((x, y), (191, 232, 255, 160))
+
+    stamp_version(img)
+    img.save(OUT / "T_Background.png")
+    print(f"wrote {OUT / 'T_Background.png'} (1 frame)")
 
 
 if __name__ == "__main__":
@@ -201,4 +287,5 @@ if __name__ == "__main__":
     make_guard_sheet()
     make_ghost()
     make_tile()
+    make_background()
     print("done ->", OUT)

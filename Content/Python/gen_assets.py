@@ -39,17 +39,25 @@ def import_texture(png_name, dest_name):
     tex = unreal.load_asset(f"/Game/Sprites/{dest_name}")
     if not tex:
         raise RuntimeError(f"texture {dest_name} did not import")
-    # pixel-art import settings (day-03: lossless, nearest, no mips)
-    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+    # pixel-art import settings. TC_MASKS forces srgb off in 5.8 (double-dark
+    # render), so we keep TC_DEFAULT + srgb: colors stay true, edges stay
+    # crisp via nearest filtering.
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
     tex.set_editor_property("filter", unreal.TextureFilter.TF_NEAREST)
     tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
     tex.set_editor_property("srgb", True)
     tex.set_editor_property("never_stream", True)
+    # The UI group forces sRGB rendering for sprite textures - the plain
+    # World group lets stale baked-texture flags wash the colors out.
+    tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+    if not tex.get_editor_property("srgb"):
+        raise RuntimeError(f"texture {dest_name}: srgb did not stick")
     EAL.save_loaded_asset(tex)
     return tex
 
 
-def make_sprite(name, texture, uv_x, uv_y, dim_w, dim_h):
+def make_sprite(name, texture, uv_x, uv_y, dim_w, dim_h,
+               pivot=unreal.SpritePivotMode.BOTTOM_CENTER):
     path = f"/Game/Sprites/{name}"
     if EAL.does_asset_exist(path):
         EAL.delete_loaded_asset(unreal.load_asset(path))
@@ -57,7 +65,7 @@ def make_sprite(name, texture, uv_x, uv_y, dim_w, dim_h):
     spr.set_editor_property("source_texture", texture)
     spr.set_editor_property("source_uv", unreal.Vector2D(uv_x, uv_y))
     spr.set_editor_property("source_dimension", unreal.Vector2D(dim_w, dim_h))
-    spr.set_editor_property("pivot_mode", unreal.SpritePivotMode.BOTTOM_CENTER)
+    spr.set_editor_property("pivot_mode", pivot)
     spr.set_editor_property("pixels_per_unreal_unit", 1.0)
     EAL.save_loaded_asset(spr)
     return spr
@@ -95,12 +103,12 @@ def mapping(action, key_name, modifiers=()):
     return m
 
 
-def dead_zone(lower):
-    dz = unreal.InputModifierDeadZone()
-    dz.set_editor_property("lower_threshold", lower)
-    dz.set_editor_property("upper_threshold", 1.0)
-    dz.set_editor_property("type", unreal.DeadZoneType.RADIAL)
-    return dz
+def owned_modifier(cls, **props):
+    # Must live inside the IMC asset: a transient modifier is dropped on save.
+    m = cls(outer=imc)
+    for name, value in props.items():
+        m.set_editor_property(name, value)
+    return m
 
 
 # ---- clean up probe leftovers -------------------------------------------
@@ -120,6 +128,7 @@ textures = {
     "Guard": import_texture("T_Guard_Walk.png", "T_Guard_Walk"),
     "Ghost": import_texture("T_Ghost.png", "T_Ghost"),
     "Tile": import_texture("T_Tile.png", "T_Tile"),
+    "Background": import_texture("T_Background.png", "T_Background"),
 }
 ok("textures", lambda: f"{len(textures)} imported")
 
@@ -139,8 +148,11 @@ death = [make_sprite("SPR_Matoko_Death_0", textures["Death"], 0, 0, FW, FH)]
 guard = sheet_sprites(textures["Guard"], 4, "SPR_Guard_Walk_%d")
 ghost = [make_sprite("SPR_Ghost", textures["Ghost"], 0, 0, 16, 16)]
 tile = [make_sprite("SPR_Tile", textures["Tile"], 0, 0, 64, 64)]
+background = make_sprite("SPR_Background", textures["Background"], 0, 0, 3200, 432,
+                          pivot=unreal.SpritePivotMode.CENTER_CENTER)
 ok("sprites", lambda: f"idle={len(idle)} run={len(run)} jump={len(jump)} fall={len(fall)} "
-                       f"death={len(death)} guard={len(guard)} ghost={len(ghost)} tile={len(tile)}")
+                       f"death={len(death)} guard={len(guard)} ghost={len(ghost)} tile={len(tile)} "
+                       f"background={1 if background else 0}")
 
 # ---- flipbooks -----------------------------------------------------------
 make_flipbook("FB_Matoko_Idle", idle, fps=4)
@@ -168,16 +180,17 @@ ia_fastfall = create_or_load("IA_FastFall", unreal.InputAction)
 ia_fastfall.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
 
 imc = create_or_load("IMC_Default", unreal.InputMappingContext)
-negate = unreal.InputModifierNegate()
 mappings = [
     mapping(ia_move, "D"),
-    mapping(ia_move, "A", [negate]),
+    mapping(ia_move, "A", [owned_modifier(unreal.InputModifierNegate)]),
     mapping(ia_move, "Right"),
-    mapping(ia_move, "Left", [negate]),
-    # homework: gamepad left stick with 0.2 dead zone
-    mapping(ia_move, "Gamepad_Left2D", [dead_zone(0.2)]),
-    # homework: gamepad A button jumps
-    mapping(ia_jump, "Space Bar"),
+    mapping(ia_move, "Left", [owned_modifier(unreal.InputModifierNegate)]),
+    # homework: gamepad left stick with 0.2 radial dead zone
+    mapping(ia_move, "Gamepad_Left2D", [owned_modifier(
+        unreal.InputModifierDeadZone, lower_threshold=0.2, upper_threshold=1.0,
+        type=unreal.DeadZoneType.RADIAL)]),
+    # homework: gamepad A button jumps; the space key FName is "SpaceBar"
+    mapping(ia_jump, "SpaceBar"),
     mapping(ia_jump, "Gamepad_FaceButton_Bottom"),
     # full WASD: W also jumps, S pulls the shell down mid-air
     mapping(ia_jump, "W"),
@@ -185,12 +198,19 @@ mappings = [
     mapping(ia_fastfall, "S"),
     mapping(ia_fastfall, "Down"),
 ]
+# UE 5.7+: the runtime consumes DefaultKeyMappings; the legacy "mappings"
+# array is deprecated and PostLoad never migrates it on fresh assets.
+# Write BOTH so nothing reads stale data.
 imc.set_editor_property("mappings", mappings)
+mapping_data = imc.get_editor_property("default_key_mappings")
+mapping_data.set_editor_property("mappings", mappings)
+imc.set_editor_property("default_key_mappings", mapping_data)
+
 EAL.save_loaded_asset(ia_move)
 EAL.save_loaded_asset(ia_jump)
 EAL.save_loaded_asset(ia_fastfall)
 EAL.save_loaded_asset(imc)
-back = imc.get_editor_property("mappings")
+back = imc.get_editor_property("default_key_mappings").get_editor_property("mappings")
 ok("input", lambda: f"mappings={len(back)} move={unreal.InputActionValueType.AXIS2D == ia_move.get_editor_property('value_type')}")
 
 # ---- map -----------------------------------------------------------------

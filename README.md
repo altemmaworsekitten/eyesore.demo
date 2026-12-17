@@ -18,7 +18,8 @@ Full WASD — every key does something:
 
 ## The dream
 
-One level, three screens, each one OrthoWidth (768 cm) wide:
+One level, three screens, each one OrthoWidth (768 cm) wide, over a generated night-city panorama (lit skyscrapers, a too-big moon, things that should not be floating there):
+
 
 1. **Shelling** — the floor your body was assembled on. A ghost fragment hums ahead.
 2. **City Phantasm** — a magenta wall guard patrols the strip; a platform floats above it with the second fragment.
@@ -40,7 +41,8 @@ No Blueprints — everything lives in C++ (`Source/matoko/`):
 - `GhostFragment` — `USphereComponent` pickup zone + sprite, bobbing via sine in `Tick`.
 - `WallGuard` — patrol between spawn and `PatrolDistance`, `bRunPhysicsWithNoController` so movement ticks without an AI controller.
 - `MatokoBlock` — 64×64 cm collision slab + sprite; stretched by scale to make floors and platforms.
-- `MatokoGameMode` — assembles the whole three-screen level in `BeginPlay` via `SpawnActor` (5 slabs, 3 fragments, 1 guard).
+- `MatokoBackdrop` — a passive panorama sprite parked behind the play plane (+Y); translucent sprites sort by distance to the camera, which sits on -Y.
+- `MatokoGameMode` — assembles the whole three-screen level in `BeginPlay` via `SpawnActor` (5 slabs, 3 fragments, 1 guard, 1 backdrop).
 
 Assets are generated, not hand-placed:
 
@@ -72,27 +74,29 @@ Engine/Build/BatchFiles/Linux/Build.sh matokoEditor Linux Development \
 Engine/Binaries/Linux/UnrealEditor "$PWD/matoko.uproject" -game -windowed
 ```
 
-### One pitfall worth remembering
+### Pitfalls worth remembering
 
-A blank hand-rolled project gets a plain `UInputComponent` for the pawn, so every Enhanced Input `BindAction` silently never attaches and the hero ignores the keyboard. The fix is two lines in `Config/DefaultInput.ini`:
+Two silent killers in a hand-rolled project; both cost us an evening:
 
-```ini
-DefaultPlayerInputClass=/Script/EnhancedInput.EnhancedPlayerInput
-DefaultInputComponentClass=/Script/EnhancedInput.EnhancedInputComponent
-```
+1. A blank project hands the pawn a plain `UInputComponent`, so every Enhanced Input `BindAction` never attaches. Two lines in `Config/DefaultInput.ini` pin the Enhanced classes:
 
-Template projects ship with this file; ours is explicit so the bug cannot come back.
+   ```ini
+   DefaultPlayerInputClass=/Script/EnhancedInput.EnhancedPlayerInput
+   DefaultInputComponentClass=/Script/EnhancedInput.EnhancedInputComponent
+   ```
+
+2. Since UE 5.7 the runtime reads `IMC_Default.DefaultKeyMappings`, not the deprecated `Mappings` array. Editor-python must write the new struct, and every modifier must be instanced inside the IMC asset — a transient modifier is silently dropped on save. Key FNames are not display names either: the space key is `SpaceBar`.
 
 ### Known issues
 
-Keyboard control is being debugged (0.1.2): keys reach the controller and the mapping context registers, but `IA_Move` has not been seen triggering live. The animation state log (`[matoko] state: …`) is the readout while hunting.
+Sprites render over-bright on this engine build (a texture color-space quirk); everything else — controls, level, layering, pickups — works.
 
 ### Deviations from the practice guide
 
 The day-3 guide assumes Windows 10/11 + Visual Studio 2022. This machine is Arch Linux:
 
 - **Compiler**: clang 20.1.8 (UE AutoSDK Linux toolchain) instead of MSVC/VS 2022.
-- **Texture compression**: `TC_MASKS` (lossless) instead of `UserInterface2D`, which is not exposed to editor-python in 5.8 — same pixel-crisp result with nearest filtering and no mipmaps.
+- **Texture compression**: `TC_DEFAULT` + `TEXTUREGROUP_UI` + nearest filtering, with `srgb` forced in `gen_assets.py` — `UserInterface2D` is not exposed to editor-python in 5.8.
 
 ## Versions
 

@@ -1,6 +1,7 @@
 #include "MatokoGameMode.h"
 
 #include "GhostFragment.h"
+#include "MatokoBackdrop.h"
 #include "MatokoBlock.h"
 #include "MatokoHero.h"
 #include "MatokoPlayerController.h"
@@ -52,15 +53,16 @@ void AMatokoGameMode::BeginPlay()
 		}
 	}
 
-	// Two floating platforms: City Phantasm and Rooftop.
-	if (SpawnBlock(1152.f, 160.f, 5.f)) { ++Blocks; }
-	if (SpawnBlock(1920.f, 240.f, 3.f)) { ++Blocks; }
+	// Two floating platforms, both reachable with the 236 cm jump:
+	// tops at 200 and 312, bottoms leave 136 cm of walking room below.
+	if (SpawnBlock(1152.f, 168.f, 5.f)) { ++Blocks; }
+	if (SpawnBlock(1920.f, 280.f, 3.f)) { ++Blocks; }
 
 	// Three ghost fragments, one per screen. The second one sits
 	// above the platform, the third waits for the final jump.
 	const FVector FragmentSpots[3] = {
 		FVector(500.f, 0.f, 80.f),
-		FVector(1152.f, 0.f, 248.f),
+		FVector(1152.f, 0.f, 260.f),
 		FVector(2100.f, 0.f, 80.f)
 	};
 
@@ -84,6 +86,14 @@ void AMatokoGameMode::BeginPlay()
 		Guard->SetPatrolDistance(350.f);
 	}
 
-	UE_LOG(LogTemp, Display, TEXT("[matoko] dream assembled: %d slabs, %d fragments, guard %s"),
-		Blocks, Fragments, Guard ? TEXT("on patrol") : TEXT("missing"));
+	// The night panorama behind everything: level-wide, one screen tall,
+	// parked behind the play plane (camera sits on -Y and looks along +Y,
+	// translucent sprites sort by distance to it).
+	AMatokoBackdrop* Backdrop = GetWorld()->SpawnActor<AMatokoBackdrop>(
+		AMatokoBackdrop::StaticClass(), FVector(3.f * ScreenWidth / 2.f, 150.f, 48.f),
+		FRotator::ZeroRotator, Params);
+
+	UE_LOG(LogTemp, Display, TEXT("[matoko] dream assembled: %d slabs, %d fragments, guard %s, backdrop %s"),
+		Blocks, Fragments, Guard ? TEXT("on patrol") : TEXT("missing"),
+		Backdrop ? TEXT("up") : TEXT("missing"));
 }

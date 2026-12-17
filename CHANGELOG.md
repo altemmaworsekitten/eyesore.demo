@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-17
+
+### Fixed
+
+- **Keyboard input is alive.** The real root cause: since UE 5.7 the runtime consumes `InputMappingContext.DefaultKeyMappings`, while the legacy `Mappings` array is deprecated and never migrated on freshly created assets — the hero had 11 mappings on disk and 0 in effect. `gen_assets.py` now writes the new struct (verified by readback).
+- `A` walked right: the `Negate` modifier was a transient object that is dropped on uasset save. Modifiers are now instanced inside the IMC (`outer=imc`).
+- Space did not jump: the space key FName is `SpaceBar` (no space), not its display name "Space Bar".
+- Platforms were unreachable (jump peaked at 143 cm, tops sat at 192/272) and the gap below them wedged the capsule. Jump raised to 900 (236 cm peak); platforms moved to tops 200/312 with 136 cm of walkable clearance beneath.
+- The night backdrop rendered in front of the scene: translucent sprites sort by distance to the camera, which sits on -Y — the panorama now lives at +Y, safely behind the play plane.
+
+### Added
+
+- A generated night-city panorama backdrop (`MatokoBackdrop` + `SPR_Background`): gradient sky, lit skyscrapers, a too-big moon, and things that should not be floating there.
+- `ART_VERSION` stamp in `gen_sprites.py`: an invisible corner pixel that busts the content-hash DDC cache on every art revision.
+
+### Known issues
+
+- Sprites render over-bright (linear-interpreted) on this engine build; `srgb`/`TC_DEFAULT`/`TEXTUREGROUP_UI` on disk do not govern the render. Cosmetic, hunting continues.
+
 ## [0.1.1] - 2026-12-17
 
 ### Fixed

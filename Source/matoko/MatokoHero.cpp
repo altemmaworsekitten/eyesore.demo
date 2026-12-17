@@ -26,7 +26,8 @@ AMatokoHero::AMatokoHero()
 	Move->bConstrainToPlane = true;
 	Move->SetPlaneConstraintNormal(FVector(0.f, 1.f, 0.f));
 	Move->MaxWalkSpeed = 420.f;
-	Move->JumpZVelocity = 700.f;
+	// 900 with gravity 1.75 clears 236 cm: platform tops sit at 200/312.
+	Move->JumpZVelocity = 900.f;
 	Move->AirControl = 0.6f;
 	Move->GravityScale = BaseGravityScale;
 
