@@ -12,7 +12,7 @@ AWallGuard::AWallGuard()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	GetCapsuleComponent()->InitCapsuleSize(24.f, 48.f);
+	GetCapsuleComponent()->InitCapsuleSize(30.f, 48.f);
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bConstrainToPlane = true;
@@ -28,13 +28,13 @@ AWallGuard::AWallGuard()
 
 	Flipbook = CreateDefaultSubobject<UPaperFlipbookComponent>(TEXT("Flipbook"));
 	Flipbook->SetupAttachment(RootComponent);
-	Flipbook->SetRelativeLocation(FVector(0.f, 0.f, -48.f)); // capsule half-height
+	Flipbook->SetRelativeLocation(FVector(0.f, 0.f, -78.f)); // feet at the capsule bottom
 	Flipbook->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Flipbook->SetCastShadow(false);
 
 	Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));
 
-	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> WalkFinder(TEXT("/Game/Animations/Flipbooks/FB_Guard_Walk.FB_Guard_Walk"));
+	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> WalkFinder(TEXT("/Game/Animations/Flipbooks/FB_Phantom_Walk.FB_Phantom_Walk"));
 	if (WalkFinder.Succeeded()) { WalkFlipbook = WalkFinder.Object; }
 }
 

@@ -8,6 +8,7 @@
 #include "InputMappingContext.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Engine/OverlapResult.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "HealthComponent.h"
 #include "InputActionValue.h"
@@ -19,8 +20,8 @@ AEyesoreHero::AEyesoreHero()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	// Sprite frames are 32x48 px at PPU 1: capsule matches the body.
-	GetCapsuleComponent()->InitCapsuleSize(22.f, 48.f);
+	// Sprite frames are 64x96 px at PPU 1: capsule matches the body.
+	GetCapsuleComponent()->InitCapsuleSize(30.f, 48.f);
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bConstrainToPlane = true;
@@ -37,9 +38,9 @@ AEyesoreHero::AEyesoreHero()
 
 	Flipbook = CreateDefaultSubobject<UPaperFlipbookComponent>(TEXT("Flipbook"));
 	Flipbook->SetupAttachment(RootComponent);
-	// Root is the capsule center; sprites pivot at Bottom Center,
-	// so drop the flipbook by the capsule half-height to plant the feet.
-	Flipbook->SetRelativeLocation(FVector(0.f, 0.f, -48.f));
+	// Root is the capsule center; sprites pivot at Bottom Center, so the
+	// frame's bottom edge lands on the capsule bottom (48 + 30 = 78).
+	Flipbook->SetRelativeLocation(FVector(0.f, 0.f, -78.f));
 	Flipbook->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Flipbook->SetCastShadow(false);
 	// Ortho cameras break distance sorting of translucent sprites;
@@ -58,7 +59,7 @@ AEyesoreHero::AEyesoreHero()
 	SideViewCamera->SetupAttachment(CameraBoom);
 	SideViewCamera->ProjectionMode = ECameraProjectionMode::Orthographic;
 	// UE interprets OrthoWidth as the view HEIGHT: 432 * 16:9 gives the
-	// intended 768 cm-wide side-scroller view, hero 48 px readable.
+	// intended 768 cm-wide side-scroller view, hero 96 cm readable.
 	SideViewCamera->OrthoWidth = 432.f;
 	SideViewCamera->bUsePawnControlRotation = false;
 
@@ -77,6 +78,9 @@ AEyesoreHero::AEyesoreHero()
 	static ConstructorHelpers::FObjectFinder<UInputAction> FastFallFinder(TEXT("/Game/Input/IA_FastFall.IA_FastFall"));
 	if (FastFallFinder.Succeeded()) { FastFallAction = FastFallFinder.Object; }
 
+	static ConstructorHelpers::FObjectFinder<UInputAction> SlashFinder(TEXT("/Game/Input/IA_Slash.IA_Slash"));
+	if (SlashFinder.Succeeded()) { SlashAction = SlashFinder.Object; }
+
 	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> IdleFinder(TEXT("/Game/Animations/Flipbooks/FB_Eyesore_Idle.FB_Eyesore_Idle"));
 	if (IdleFinder.Succeeded()) { IdleFlipbook = IdleFinder.Object; }
 
@@ -91,6 +95,9 @@ AEyesoreHero::AEyesoreHero()
 
 	static ConstructorHelpers::	FObjectFinder<UPaperFlipbook> DeathFinder(TEXT("/Game/Animations/Flipbooks/FB_Eyesore_Death.FB_Eyesore_Death"));
 	if (DeathFinder.Succeeded()) { DeathFlipbook = DeathFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UPaperFlipbook> SlashFinder2(TEXT("/Game/Animations/Flipbooks/FB_Eyesore_Slash.FB_Eyesore_Slash"));
+	if (SlashFinder2.Succeeded()) { SlashFlipbook = SlashFinder2.Object; }
 }
 
 void AEyesoreHero::OnConstruction(const FTransform& Transform)
@@ -150,6 +157,7 @@ void AEyesoreHero::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &AEyesoreHero::StopJump);
 		Input->BindAction(FastFallAction, ETriggerEvent::Triggered, this, &AEyesoreHero::StartFastFall);
 		Input->BindAction(FastFallAction, ETriggerEvent::Completed, this, &AEyesoreHero::StopFastFall);
+		Input->BindAction(SlashAction, ETriggerEvent::Started, this, &AEyesoreHero::Slash);
 	}
 }
 
@@ -229,7 +237,7 @@ void AEyesoreHero::Tick(float DeltaSeconds)
 
 void AEyesoreHero::UpdateAnimationState()
 {
-	if (bIsDead)
+	if (bIsDead || bIsSlashing)
 	{
 		return;
 	}
@@ -288,6 +296,48 @@ void AEyesoreHero::UpdateFacing(float Horizontal)
 
 	// 180 degrees of yaw mirrors the sprite; normals stay intact.
 	Flipbook->SetRelativeRotation(FRotator(0.f, Horizontal > 0.f ? 0.f : 180.f, 0.f));
+}
+
+void AEyesoreHero::Slash()
+{
+	if (bIsDead || bIsSlashing)
+	{
+		return;
+	}
+
+	bIsSlashing = true;
+	PlayFlipbook(SlashFlipbook, false);
+
+	// One cut: everything the blade sweeps through dies. The swing is a
+	// sphere in front of the hero, mirrored with the sprite.
+	const float Dir = FMath::IsNearlyZero(Flipbook->GetRelativeRotation().Yaw) ? 1.f : -1.f;
+	const FVector Center = GetActorLocation() + FVector(Dir * 90.f, 0.f, 0.f);
+
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+	TArray<FOverlapResult> Hits;
+	GetWorld()->OverlapMultiByChannel(Hits, Center, FQuat::Identity, ECC_Pawn,
+		FCollisionShape::MakeSphere(130.f), Params);
+
+	int32 Cut = 0;
+	for (const FOverlapResult& Hit : Hits)
+	{
+		if (UHealthComponent* Target = Hit.GetActor()
+			? Hit.GetActor()->FindComponentByClass<UHealthComponent>()
+			: nullptr)
+		{
+			Target->ApplyDamage(1000.f);
+			++Cut;
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] cut: %d"), Cut);
+
+	FTimerHandle Timer;
+	GetWorldTimerManager().SetTimer(Timer, [this]()
+	{
+		bIsSlashing = false;
+		UpdateAnimationState();
+	}, SlashDuration, false);
 }
 
 void AEyesoreHero::SetMood(EEyesoreMood NewMood)

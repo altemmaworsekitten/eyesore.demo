@@ -127,16 +127,17 @@ textures = {
     "Run": import_texture("T_Eyesore_Run.png", "T_Eyesore_Run"),
     "Jump": import_texture("T_Eyesore_Jump.png", "T_Eyesore_Jump"),
     "Fall": import_texture("T_Eyesore_Fall.png", "T_Eyesore_Fall"),
+    "Slash": import_texture("T_Eyesore_Slash.png", "T_Eyesore_Slash"),
     "Death": import_texture("T_Eyesore_Death.png", "T_Eyesore_Death"),
-    "Guard": import_texture("T_Guard_Walk.png", "T_Guard_Walk"),
-    "Ghost": import_texture("T_Ghost.png", "T_Ghost"),
+    "Phantom": import_texture("T_Phantom_Walk.png", "T_Phantom_Walk"),
+    "Shard": import_texture("T_Shard.png", "T_Shard"),
     "Tile": import_texture("T_Tile.png", "T_Tile"),
-    "Background": import_texture("T_Background.png", "T_Background"),
+    "Backdrop": import_texture("T_Backdrop.png", "T_Backdrop"),
 }
 ok("textures", lambda: f"{len(textures)} imported")
 
 # ---- sprites -------------------------------------------------------------
-FW, FH = 32, 48  # hero/guard frame size
+FW, FH = 64, 96  # hero/hunter frame size
 
 
 def sheet_sprites(texture, count, name_fmt, folder="Hero"):
@@ -149,15 +150,16 @@ run = sheet_sprites(textures["Run"], 6, "SPR_Eyesore_Run_%d")
 jump = [make_sprite("SPR_Eyesore_Jump_0", textures["Jump"], 0, 0, FW, FH)]
 fall = [make_sprite("SPR_Eyesore_Fall_0", textures["Fall"], 0, 0, FW, FH)]
 death = [make_sprite("SPR_Eyesore_Death_0", textures["Death"], 0, 0, FW, FH)]
-guard = sheet_sprites(textures["Guard"], 4, "SPR_Guard_Walk_%d", folder="Guard")
-ghost = [make_sprite("SPR_Ghost", textures["Ghost"], 0, 0, 16, 16, folder="Pickups")]
+slash = sheet_sprites(textures["Slash"], 3, "SPR_Eyesore_Slash_%d")
+phantom = sheet_sprites(textures["Phantom"], 4, "SPR_Phantom_Walk_%d", folder="Guard")
+shard = [make_sprite("SPR_Shard", textures["Shard"], 0, 0, 32, 32, folder="Pickups")]
 tile = [make_sprite("SPR_Tile", textures["Tile"], 0, 0, 64, 64, folder="Environment")]
-background = make_sprite("SPR_Background", textures["Background"], 0, 0, 3200, 432,
-                          folder="Environment",
-                          pivot=unreal.SpritePivotMode.CENTER_CENTER)
+backdrop = make_sprite("SPR_Backdrop", textures["Backdrop"], 0, 0, 3200, 432,
+                       folder="Environment",
+                       pivot=unreal.SpritePivotMode.CENTER_CENTER)
 ok("sprites", lambda: f"idle={len(idle)} run={len(run)} jump={len(jump)} fall={len(fall)} "
-                       f"death={len(death)} guard={len(guard)} ghost={len(ghost)} tile={len(tile)} "
-                       f"background={1 if background else 0}")
+                       f"slash={len(slash)} death={len(death)} phantom={len(phantom)} "
+                       f"shard={len(shard)} tile={len(tile)} backdrop={1 if backdrop else 0}")
 
 # ---- flipbooks -----------------------------------------------------------
 make_flipbook("FB_Eyesore_Idle", idle, fps=4)
@@ -165,8 +167,9 @@ make_flipbook("FB_Eyesore_Run", run, fps=10)
 make_flipbook("FB_Eyesore_Jump", jump, fps=1)
 make_flipbook("FB_Eyesore_Fall", fall, fps=1)
 make_flipbook("FB_Eyesore_Death", death, fps=1)
-make_flipbook("FB_Guard_Walk", guard, fps=8)
-ok("flipbooks", lambda: "6 created")
+make_flipbook("FB_Eyesore_Slash", slash, fps=12)
+make_flipbook("FB_Phantom_Walk", phantom, fps=8)
+ok("flipbooks", lambda: "7 created")
 
 # ---- input ---------------------------------------------------------------
 def create_or_load(name, cls):
@@ -183,6 +186,8 @@ ia_jump = create_or_load("IA_Jump", unreal.InputAction)
 ia_jump.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
 ia_fastfall = create_or_load("IA_FastFall", unreal.InputAction)
 ia_fastfall.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
+ia_slash = create_or_load("IA_Slash", unreal.InputAction)
+ia_slash.set_editor_property("value_type", unreal.InputActionValueType.BOOLEAN)
 
 imc = create_or_load("IMC_Default", unreal.InputMappingContext)
 mappings = [
@@ -202,6 +207,9 @@ mappings = [
     mapping(ia_jump, "Up"),
     mapping(ia_fastfall, "S"),
     mapping(ia_fastfall, "Down"),
+    # katana: J or the right face button
+    mapping(ia_slash, "J"),
+    mapping(ia_slash, "Gamepad_FaceButton_Right"),
 ]
 # UE 5.7+: the runtime consumes DefaultKeyMappings; the legacy "mappings"
 # array is deprecated and PostLoad never migrates it on fresh assets.
@@ -214,6 +222,7 @@ imc.set_editor_property("default_key_mappings", mapping_data)
 EAL.save_loaded_asset(ia_move)
 EAL.save_loaded_asset(ia_jump)
 EAL.save_loaded_asset(ia_fastfall)
+EAL.save_loaded_asset(ia_slash)
 EAL.save_loaded_asset(imc)
 back = imc.get_editor_property("default_key_mappings").get_editor_property("mappings")
 ok("input", lambda: f"mappings={len(back)} move={unreal.InputActionValueType.AXIS2D == ia_move.get_editor_property('value_type')}")

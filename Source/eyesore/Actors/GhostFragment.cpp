@@ -23,7 +23,7 @@ AGhostFragment::AGhostFragment()
 	Sprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sprite->SetCastShadow(false);
 
-	static ConstructorHelpers::	FObjectFinder<UPaperSprite> GhostFinder(TEXT("/Game/Art/Sprites/Pickups/SPR_Ghost.SPR_Ghost"));
+	static ConstructorHelpers::FObjectFinder<UPaperSprite> GhostFinder(TEXT("/Game/Art/Sprites/Pickups/SPR_Shard.SPR_Shard"));
 	if (GhostFinder.Succeeded()) { SpriteAsset = GhostFinder.Object; }
 }
 

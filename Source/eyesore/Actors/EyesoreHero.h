@@ -59,6 +59,7 @@ protected:
 	void StopJump();
 	void StartFastFall();
 	void StopFastFall();
+	void Slash();
 
 	// --- visuals ---
 	void UpdateFacing(float Horizontal);
@@ -96,6 +97,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> FastFallAction;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> SlashAction;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Anim")
 	TObjectPtr<UPaperFlipbook> IdleFlipbook;
 
@@ -110,6 +114,13 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Anim")
 	TObjectPtr<UPaperFlipbook> DeathFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Anim")
+	TObjectPtr<UPaperFlipbook> SlashFlipbook;
+
+	// The swing lasts this long; the locomotion state machine waits it out.
+	UPROPERTY(EditDefaultsOnly, Category = "Combat", meta = (ClampMin = "0.05"))
+	float SlashDuration = 0.45f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Mood", meta = (ClampMin = "0.0"))
 	float CoyoteTime = 0.12f;
@@ -138,4 +149,6 @@ private:
 	bool bWantsFastFall = false;
 
 	bool bIsDead = false;
+
+	bool bIsSlashing = false;
 };
