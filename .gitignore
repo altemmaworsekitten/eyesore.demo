@@ -16,3 +16,6 @@ CMakeLists.txt
 
 # Python caches
 __pycache__/
+.DS_Store
+Thumbs.db
+*.py[cod]

@@ -3,12 +3,13 @@
 | What | Author | License |
 | --- | --- | --- |
 | Code (`Source/eyesore/`) | altemmaworsekitten | MIT — `LICENSE` |
-| Art and assets (`Content/`, `Tools/`) | altemmaworsekitten | CC BY 4.0 — `LICENSE-ART.md` |
+| Original art and tools by the project author | altemmaworsekitten | CC BY 4.0 — `LICENSE-ART.md` |
+| Downloaded cyberpunk, metro, enemy, UI, billboard, effects, and audio packs | CraftPix.net | [CraftPix file licenses](https://craftpix.net/file-licenses/) |
+| New Matoko strike and death animation frames | Generated from the project’s CraftPix character reference | [CraftPix file licenses](https://craftpix.net/file-licenses/) (source character) |
 | Engine | Epic Games | Unreal Engine EULA — not covered by the licenses above |
-| Music | — | none shipped |
+| Music (Track_Intro, Track_Industrial) and sound effects | CraftPix.net | [CraftPix file licenses](https://craftpix.net/file-licenses/) |
 
 ## Adding music
 
-Free-licensed tracks only (CC0 or CC BY). For every track, add a row here
-with title, author, license and source. Do not commit copyrighted music: it
-cannot be relicensed and will be taken down on request.
+For every additional track, record its title, author, license and source here.
+CraftPix audio is credited under the [CraftPix file licenses](https://craftpix.net/file-licenses/).

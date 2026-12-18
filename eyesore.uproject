@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.8",
 	"Category": "GameDev Practice",
-	"Description": "EYESORE — a Katana Zero-style 2D action prototype: a deranged android with a katana runs out of the simulation.",
+	"Description": "EYESORE — a cyberpunk metro action demo in Unreal Engine C++.",
 	"Modules": [
 		{
 			"Name": "eyesore",
