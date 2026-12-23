@@ -23,6 +23,12 @@ UnrealEditor eyesore.uproject -game -log 127.0.0.1:7777
 The game logic lives in `AMetroDemoController`, which does not tick on a **dedicated**
 server (no local player), so the demo is listen-server only. See `STATUS.md`.
 
+## Requirements
+
+- Unreal Engine **5.8.2**, built from source (the engine is not bundled).
+- Git LFS: `.uasset`, `.umap` and textures are tracked through LFS
+  (`.gitattributes`); after cloning run `git lfs install` and `git lfs pull`.
+
 ## Builds
 
 Linux Shipping is built from this machine. **Windows is not available here**: this

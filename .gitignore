@@ -14,6 +14,12 @@ CMakeLists.txt
 *.vcxproj
 *.vcxproj.filters
 
+# Editors and logs
+.idea/
+.vscode/
+*.log
+*.tmp
+
 # Python caches
 __pycache__/
 .DS_Store
