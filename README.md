@@ -1,43 +1,33 @@
-# eyesore
+# EYESORE
 
-Short cyberpunk action demo in Unreal Engine 5.8 and native C++.
+A short cyberpunk action demo built in Unreal Engine 5.8.2.
 
-- `MetroMenu` — animated station and train, Play, Settings and Exit.
-- `MetroLevel` — arrival, animated door, Matoko enters the platform, three enemy waves, and an exit up the stairs.
-- Defeat the nine enemies to finish. Falling in combat restarts the level.
+[Download the demo](https://github.com/altemmaworsekitten/eyesore.demo/releases)
 
-## Controls
+**Controls:** A/D — move · Space — jump · J — strike · Shift/K — dash · N — network sync · Esc — menu.
 
-| Action | Keyboard | Gamepad |
-| --- | --- | --- |
-| Move | A/D, arrows | Left stick |
-| Jump | Space, W | Bottom face button |
-| Strike | J | Right face button |
-| Dash | Shift / K | Left shoulder |
-| Menu | Escape | — |
+## Multiplayer / replication
 
-The settings control display mode, entrance fade, music and master volume.
+`AEyesoreGameState` replicates hero health and position (`ReplicatedUsing` + `DOREPLIFETIME`);
+the HUD is driven by `OnRep_HeroHealth`. The replicated `AEyesoreHeroAvatar` shows
+`bReplicates` + `SetReplicateMovement`, and `N` sends a `Server, Reliable` RPC
+(`ServerHeroAction`) that the server validates with `HasAuthority()`.
 
-## Build and run
+Run a listen server and two clients:
 
-```sh
-/opt/unreal-engine/Engine/Build/BatchFiles/Linux/Build.sh eyesoreEditor \
-  Linux Development -project="$PWD/eyesore.uproject"
-
-/opt/unreal-engine/Engine/Binaries/Linux/UnrealEditor "$PWD/eyesore.uproject" -game
+```bash
+UnrealEditor eyesore.uproject /Game/Maps/MetroLevel?listen -game -log -port=7777
+UnrealEditor eyesore.uproject -game -log 127.0.0.1:7777
 ```
 
-The metro scenes use the shared native controller and HUD in
-`Source/eyesore/Core/MetroDemo.*`. Their textures are imported under
-`Content/Metro`. To regenerate the font atlas and reimport the downloaded
-assets:
+The game logic lives in `AMetroDemoController`, which does not tick on a **dedicated**
+server (no local player), so the demo is listen-server only. See `STATUS.md`.
 
-```sh
-python3 Tools/prepare_metro_ui.py
-python3 Tools/prepare_metro_animations.py
-/opt/unreal-engine/Engine/Binaries/Linux/UnrealEditor-Cmd "$PWD/eyesore.uproject" \
-  -run=pythonscript -script="$PWD/Tools/import_metro.py" -stdout -nullrhi -unattended -nopause -nosplash
-```
+## Builds
 
-CraftPix assets are covered by the [CraftPix file licenses](https://craftpix.net/file-licenses/).
-See [CREDITS.md](CREDITS.md) for attribution and tracks.
+Linux Shipping is built from this machine. **Windows is not available here**: this
+engine distribution reports `The Win64 platform is not supported from this engine
+distribution`, so a Windows build must be produced on a Windows host
+(`Build.sh eyesore Win64 Shipping -Project=...` there).
+
+Code: MIT. Art and audio: [CraftPix license](https://craftpix.net/file-licenses/) — [credits](CREDITS.md).

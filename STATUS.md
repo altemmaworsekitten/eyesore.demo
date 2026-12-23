@@ -15,3 +15,19 @@ sprite sheets in `Content/Metro`.
 
 See `README.md` for build, launch and asset import commands, and
 `CREDITS.md` for the asset licenses.
+
+## 0.4.0 additions (2026-12-23)
+
+- Enemy state machine (`Idle/Chase/Attack/Dead`) with enter/exit and hysteresis.
+- 32-slot projectile pool; `POOL n / 32` in the HUD; shot skipped when full.
+- Health Observer: HUD subscribes/unsubscribes on `AEyesoreGameState`.
+- Replication: `AEyesoreGameState` (health, position, wave) + `AEyesoreHeroAvatar`
+  (`SetReplicateMovement`) + `ServerHeroAction` RPC (`N`, `HasAuthority()`).
+- Verified: listen server + two clients — clients log `OnRep_HeroPosition`,
+  `OnRep_HeroHealth`; the server logs `ServerHeroAction from client pos …`.
+
+## Known limits
+
+- Listen server only (dedicated server has no local `PlayerController` tick).
+- Enemies are plain structs and are not replicated.
+- Windows target unsupported by this engine distribution.

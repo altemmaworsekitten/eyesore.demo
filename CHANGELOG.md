@@ -3,6 +3,29 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- Day 8 patterns: enemy state machine `Idle/Chase/Attack/Dead` with symmetric
+  `enter/exit` and 0.12 s hysteresis; fixed 32-slot projectile pool with
+  `ActiveProjectiles` counter shown in the HUD (`POOL n / 32`) and a skipped
+  shot when the pool is full; health Observer — `AMetroDemoHUD` subscribes to
+  `AEyesoreGameState::OnHealthChanged` in `BeginPlay` and unsubscribes in `EndPlay`.
+- Day 9 replication: `AEyesoreGameState` (`HeroHealth` / `HeroPosition` /
+  `Wave` with `DOREPLIFETIME` and `OnRep` handlers), replicated
+  `AEyesoreHeroAvatar` (`bReplicates`, `SetReplicateMovement`), and a
+  `Server, Reliable` RPC `ServerHeroAction` with `HasAuthority()` check,
+  bound to `N`.
+- HUD draws the hero from the replicated `HeroPosition` and HP from the
+  Observer cache; damage flash on health change.
+
+### Notes
+
+- The demo is listen-server only: `PlayerController` (where the game logic
+  lives) does not tick on a dedicated server.
+- Windows builds are not possible from this engine distribution.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

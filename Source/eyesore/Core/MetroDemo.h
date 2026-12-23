@@ -6,6 +6,10 @@
 #include "GameFramework/HUD.h"
 #include "MetroDemo.generated.h"
 
+enum class EMetroEnemyState : uint8 { Idle, Chase, Attack, Dead };
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FMetroHealthChanged, int32, NewHealth, int32, MaxHealth);
+
 USTRUCT()
 struct FMetroEnemy
 {
@@ -26,10 +30,16 @@ struct FMetroEnemy
 	float Hurt = 0.f;
 	float Charge = 0.f;
 	bool bShotFired = false;
+	EMetroEnemyState State = EMetroEnemyState::Idle;
+	EMetroEnemyState Desired = EMetroEnemyState::Idle;
+	float StateStable = 0.f;
 };
 
+USTRUCT()
 struct FMetroProjectile
 {
+	GENERATED_BODY()
+
 	float X = 0.f;
 	float Y = 0.f;
 	float Velocity = 0.f;
@@ -49,7 +59,13 @@ public:
 	virtual void SetupInputComponent() override;
 	EMetroPhase Phase = EMetroPhase::Menu;
 	TArray<FMetroEnemy> Enemies;
-	TArray<FMetroProjectile> Projectiles;
+
+	/** Пул снарядов: фиксированный размер, при пустом пуле выстрел пропускается. */
+	static constexpr int32 ProjectilePoolSize = 32;
+	UPROPERTY()
+	FMetroProjectile ProjectilePool[ProjectilePoolSize];
+	UPROPERTY()
+	int32 ActiveProjectiles = 0;
 	float Time = 0.f;
 	float TotalTime = 0.f;
 	float HeroX = 0.f;
@@ -64,6 +80,7 @@ public:
 	float DashCooldown = 0.f;
 	float DashDirection = 1.f;
 	int32 Health = 4;
+	int32 MaxHealth = 4;
 	bool bFacingRight = true;
 	bool bMoving = false;
 	bool bStrikeHit = false;
@@ -80,7 +97,20 @@ private:
 	void TickShooter(FMetroEnemy& Enemy, float DeltaSeconds);
 	void TickSkater(FMetroEnemy& Enemy, float DeltaSeconds);
 	void TickProjectiles(float DeltaSeconds);
+	void ResetProjectilePool();
+	FMetroProjectile* AcquireProjectile();
+	void ReleaseProjectile(FMetroProjectile* Shot);
+	void UpdateEnemyState(FMetroEnemy& Enemy, float DeltaSeconds);
+	void EnterEnemyState(FMetroEnemy& Enemy, EMetroEnemyState State);
+	void ExitEnemyState(FMetroEnemy& Enemy, EMetroEnemyState State);
+	static EMetroEnemyState DesiredState(const FMetroEnemy& Enemy);
 	void TakeHit(float SourceX, float Knockback = 28.f);
+	void RequestNetworkSync();
+	void PushGameState();
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerHeroAction(FVector2D ClientPosition);
+	UPROPERTY()
+	TObjectPtr<class AEyesoreHeroAvatar> HeroAvatar;
 	void RequestDash();
 	void StartLevel();
 	void ReturnToMenu();
@@ -107,11 +137,17 @@ class EYESORE_API AMetroDemoHUD : public AHUD
 
 public:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void DrawHUD() override;
+	UFUNCTION()
+	void HandleHealthChanged(int32 NewHealth, int32 NewMaxHealth);
 
 private:
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UTexture2D>> Textures;
+	int32 CachedHealth = 4;
+	int32 CachedMaxHealth = 4;
+	float DamageFlash = 0.f;
 	float Scale = 1.f;
 	FVector2D Offset = FVector2D::ZeroVector;
 	void Rect(float X, float Y, float W, float H, const FLinearColor& Color);
