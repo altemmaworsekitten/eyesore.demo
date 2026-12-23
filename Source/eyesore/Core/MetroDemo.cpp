@@ -1,4 +1,5 @@
 #include "MetroDemo.h"
+#include "EyesoreNetwork.h"
 
 #include "Components/AudioComponent.h"
 #include "Components/InputComponent.h"
@@ -9,6 +10,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Engine/World.h"
 #include "Misc/ConfigCacheIni.h"
 
 namespace
@@ -40,6 +42,7 @@ AMetroDemoGameMode::AMetroDemoGameMode()
 	DefaultPawnClass = nullptr;
 	PlayerControllerClass = AMetroDemoController::StaticClass();
 	HUDClass = AMetroDemoHUD::StaticClass();
+	GameStateClass = AEyesoreGameState::StaticClass();
 }
 
 void AMetroDemoController::BeginPlay()
@@ -53,6 +56,12 @@ void AMetroDemoController::BeginPlay()
 	Volume = FMath::Clamp(Volume, 0.f, 1.f);
 	SetPhase(GetWorld()->GetMapName().Contains(TEXT("MetroMenu")) ? EMetroPhase::Menu : EMetroPhase::Arrival);
 	StartMusic();
+	if (HasAuthority() && !HeroAvatar)
+	{
+		HeroAvatar = GetWorld()->SpawnActor<AEyesoreHeroAvatar>(
+			AEyesoreHeroAvatar::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+		UE_LOG(LogTemp, Display, TEXT("[eyesore] net: hero avatar spawned on server"));
+	}
 	if (Phase == EMetroPhase::Arrival)
 	{
 		FMetroEnemy Guard;
@@ -75,6 +84,42 @@ void AMetroDemoController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &AMetroDemoController::RequestDash);
 	InputComponent->BindKey(EKeys::K, IE_Pressed, this, &AMetroDemoController::RequestDash);
 	InputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AMetroDemoController::RequestDash);
+	InputComponent->BindKey(EKeys::N, IE_Pressed, this, &AMetroDemoController::RequestNetworkSync);
+}
+
+void AMetroDemoController::RequestNetworkSync()
+{
+	AEyesoreGameState* GS = GetWorld()->GetGameState<AEyesoreGameState>();
+	if (!GS) return;
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] net: client requests sync (role %d)"), static_cast<int32>(GetLocalRole()));
+	ServerHeroAction(FVector2D(HeroX, HeroY));
+}
+
+bool AMetroDemoController::ServerHeroAction_Validate(FVector2D ClientPosition)
+{
+	return true;
+}
+
+void AMetroDemoController::ServerHeroAction_Implementation(FVector2D ClientPosition)
+{
+	if (!HasAuthority())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[eyesore] net: ServerHeroAction ignored, no authority"));
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] net: ServerHeroAction from client pos %s"), *ClientPosition.ToString());
+	if (AEyesoreGameState* GS = GetWorld()->GetGameState<AEyesoreGameState>())
+		GS->SetHeroPosition(ClientPosition);
+}
+
+void AMetroDemoController::PushGameState()
+{
+	AEyesoreGameState* GS = GetWorld()->GetGameState<AEyesoreGameState>();
+	if (!GS) return;
+	GS->SetHeroHealth(Health);
+	GS->SetHeroPosition(FVector2D(HeroX, HeroY));
+	GS->Wave = Wave;
+	if (HeroAvatar) HeroAvatar->SetHeroPosition(FVector2D(HeroX, HeroY));
 }
 
 void AMetroDemoController::RequestAttack()
@@ -200,6 +245,7 @@ void AMetroDemoController::PlayerTick(float DeltaSeconds)
 	{
 		if (Enemy.Health <= 0) Enemy.Clock += Dt;
 		Enemy.Hurt = FMath::Max(0.f, Enemy.Hurt - Dt);
+		UpdateEnemyState(Enemy, Dt);
 	}
 	int32 Width, Height;
 	GetViewportSize(Width, Height);
@@ -211,6 +257,7 @@ void AMetroDemoController::PlayerTick(float DeltaSeconds)
 	}
 	HandleScreenInput();
 	if (bMusicEnabled && Music && !Music->IsPlaying()) Music->Play();
+	if (HasAuthority()) PushGameState();
 	const float DesiredShift = Phase == EMetroPhase::Fight || Phase == EMetroPhase::Departure
 		? FMath::Clamp(260.f - HeroX, 0.f, -WorldLeft) : Phase == EMetroPhase::Dead ? CameraShift : 0.f;
 	CameraShift = FMath::FInterpTo(CameraShift, DesiredShift, Dt, 5.f);
@@ -423,10 +470,97 @@ void AMetroDemoController::TakeHit(float SourceX, float Knockback)
 	HeroX = FMath::Clamp(HeroX + (HeroX < SourceX ? -Knockback : Knockback),
 		WorldLeft + 35.f, StairStart);
 	UE_LOG(LogTemp, Display, TEXT("[eyesore] metro hero HP %d"), Health);
+	if (AEyesoreGameState* GS = GetWorld()->GetGameState<AEyesoreGameState>())
+		GS->SetHeroHealth(Health);
+}
+
+FMetroProjectile* AMetroDemoController::AcquireProjectile()
+{
+	for (int32 I = 0; I < ProjectilePoolSize; ++I)
+	{
+		if (ProjectilePool[I].Life > 0.f) continue;
+		ProjectilePool[I] = FMetroProjectile{};
+		++ActiveProjectiles;
+		return &ProjectilePool[I];
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[eyesore] projectile pool empty, shot skipped"));
+	return nullptr;
+}
+
+void AMetroDemoController::ReleaseProjectile(FMetroProjectile* Shot)
+{
+	if (!Shot || Shot->Life <= 0.f) return;
+	Shot->Life = 0.f;
+	--ActiveProjectiles;
+}
+
+void AMetroDemoController::ResetProjectilePool()
+{
+	for (int32 I = 0; I < ProjectilePoolSize; ++I) ProjectilePool[I].Life = 0.f;
+	ActiveProjectiles = 0;
+}
+
+EMetroEnemyState AMetroDemoController::DesiredState(const FMetroEnemy& Enemy)
+{
+	if (Enemy.Health <= 0) return EMetroEnemyState::Dead;
+	if (Enemy.Swing > 0.f || Enemy.Charge > 0.f) return EMetroEnemyState::Attack;
+	if (Enemy.bMoving) return EMetroEnemyState::Chase;
+	return EMetroEnemyState::Idle;
+}
+
+void AMetroDemoController::EnterEnemyState(FMetroEnemy& Enemy, EMetroEnemyState State)
+{
+	switch (State)
+	{
+	case EMetroEnemyState::Attack:
+		Enemy.bMoving = false;
+		break;
+	case EMetroEnemyState::Dead:
+		Enemy.bMoving = false;
+		Enemy.Swing = 0.f;
+		Enemy.Charge = 0.f;
+		break;
+	default:
+		break;
+	}
+}
+
+void AMetroDemoController::ExitEnemyState(FMetroEnemy& Enemy, EMetroEnemyState State)
+{
+	switch (State)
+	{
+	case EMetroEnemyState::Attack:
+		// Симметричный сброс: выстрел мог быть пропущен из-за пустого пула.
+		Enemy.bShotFired = false;
+		break;
+	default:
+		break;
+	}
+}
+
+void AMetroDemoController::UpdateEnemyState(FMetroEnemy& Enemy, float DeltaSeconds)
+{
+	const EMetroEnemyState Next = DesiredState(Enemy);
+	// Гистерезис: состояние меняется, только если цель держится ~0.12 c —
+	// иначе bMoving дрожит на границах и состояние мигает каждый кадр.
+	if (Next != Enemy.Desired)
+	{
+		Enemy.Desired = Next;
+		Enemy.StateStable = 0.f;
+		return;
+	}
+	Enemy.StateStable += DeltaSeconds;
+	if (Next == Enemy.State || Enemy.StateStable < .12f) return;
+	ExitEnemyState(Enemy, Enemy.State);
+	Enemy.State = Next;
+	EnterEnemyState(Enemy, Next);
+	Enemy.StateStable = 0.f;
+	UE_LOG(LogTemp, Display, TEXT("[eyesore] enemy %d state -> %d"), Enemy.Type, static_cast<int32>(Next));
 }
 
 void AMetroDemoController::TickShooter(FMetroEnemy& Enemy, float Dt)
 {
+	UpdateEnemyState(Enemy, Dt);
 	const float Distance = HeroX - Enemy.X;
 	if (Enemy.Swing > 0.f)
 	{
@@ -435,10 +569,17 @@ void AMetroDemoController::TickShooter(FMetroEnemy& Enemy, float Dt)
 		{
 			Enemy.bShotFired = true;
 			const float Direction = Enemy.bRight ? 1.f : -1.f;
-			Projectiles.Add({Enemy.X + Direction * 32.f, Enemy.Y - 62.f, Direction * 350.f, 2.8f});
+			if (FMetroProjectile* Shot = AcquireProjectile())
+			{
+				Shot->X = Enemy.X + Direction * 32.f;
+				Shot->Y = Enemy.Y - 62.f;
+				Shot->Velocity = Direction * 350.f;
+				Shot->Life = 2.8f;
+				PlayEffect(TEXT("Blaster_laser"));
+				UE_LOG(LogTemp, Display, TEXT("[eyesore] shooter fires (pool %d/%d)"),
+					ActiveProjectiles, ProjectilePoolSize);
+			}
 			Enemy.Cooldown = 1.85f + .2f * Enemy.Slot;
-			PlayEffect(TEXT("Blaster_laser"));
-			UE_LOG(LogTemp, Display, TEXT("[eyesore] shooter fires"));
 		}
 		return;
 	}
@@ -462,6 +603,7 @@ void AMetroDemoController::TickShooter(FMetroEnemy& Enemy, float Dt)
 
 void AMetroDemoController::TickSkater(FMetroEnemy& Enemy, float Dt)
 {
+	UpdateEnemyState(Enemy, Dt);
 	const float Distance = HeroX - Enemy.X;
 	if (Enemy.Charge > 0.f)
 	{
@@ -501,9 +643,10 @@ void AMetroDemoController::TickSkater(FMetroEnemy& Enemy, float Dt)
 
 void AMetroDemoController::TickProjectiles(float Dt)
 {
-	for (int32 I = Projectiles.Num() - 1; I >= 0; --I)
+	for (int32 I = 0; I < ProjectilePoolSize; ++I)
 	{
-		FMetroProjectile& Shot = Projectiles[I];
+		FMetroProjectile& Shot = ProjectilePool[I];
+		if (Shot.Life <= 0.f) continue;
 		const float OldX = Shot.X;
 		Shot.X += Shot.Velocity * Dt;
 		Shot.Life -= Dt;
@@ -512,11 +655,11 @@ void AMetroDemoController::TickProjectiles(float Dt)
 		if (bCrossesHero && bAtHeight && DashTime <= 0.f)
 		{
 			TakeHit(OldX, 40.f);
-			Projectiles.RemoveAtSwap(I);
+			ReleaseProjectile(&Shot);
 		}
 		else if (Shot.Life <= 0.f || Shot.X < WorldLeft - 20.f || Shot.X > 960.f)
 		{
-			Projectiles.RemoveAtSwap(I);
+			ReleaseProjectile(&Shot);
 		}
 	}
 }
@@ -640,7 +783,7 @@ void AMetroDemoController::TickFight(float Dt)
 	}
 	else if (!bAnyAlive)
 	{
-		Projectiles.Reset();
+		ResetProjectilePool();
 		DashTime = 0.f;
 		bDashQueued = false;
 		if (Wave < 3)
@@ -649,7 +792,9 @@ void AMetroDemoController::TickFight(float Dt)
 			bAttackQueued = false;
 			AttackTime = 0.f;
 			bMoving = false;
-			Health = FMath::Min(Health + 1, 4);
+			Health = FMath::Min(Health + 1, MaxHealth);
+			if (AEyesoreGameState* GS = GetWorld()->GetGameState<AEyesoreGameState>())
+				GS->SetHeroHealth(Health);
 			StartWave();
 		}
 		else
@@ -681,6 +826,27 @@ void AMetroDemoHUD::BeginPlay()
 		if (UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *Path)) Textures.Add(FName(Name), Texture);
 		else UE_LOG(LogTemp, Error, TEXT("[eyesore] missing metro texture %s"), Name);
 	}
+	if (AEyesoreGameState* GS = GetWorld()->GetGameState<AEyesoreGameState>())
+	{
+		CachedHealth = GS->HeroHealth;
+		CachedMaxHealth = GS->GetMaxHealth();
+		GS->OnHealthChanged.AddDynamic(this, &AMetroDemoHUD::HandleHealthChanged);
+		UE_LOG(LogTemp, Display, TEXT("[eyesore] hud subscribed to replicated health"));
+	}
+}
+
+void AMetroDemoHUD::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (AEyesoreGameState* GS = GetWorld()->GetGameState<AEyesoreGameState>())
+		GS->OnHealthChanged.RemoveDynamic(this, &AMetroDemoHUD::HandleHealthChanged);
+	Super::EndPlay(Reason);
+}
+
+void AMetroDemoHUD::HandleHealthChanged(int32 NewHealth, int32 NewMaxHealth)
+{
+	CachedHealth = NewHealth;
+	CachedMaxHealth = NewMaxHealth;
+	DamageFlash = .25f;
 }
 
 void AMetroDemoHUD::Rect(float X, float Y, float W, float H, const FLinearColor& Color)
@@ -858,6 +1024,15 @@ void AMetroDemoHUD::DrawHUD()
 	Super::DrawHUD();
 	const AMetroDemoController* PC = Cast<AMetroDemoController>(GetOwningPlayerController());
 	if (!PC || !Canvas) return;
+	DamageFlash = FMath::Max(0.f, DamageFlash - GetWorld()->GetDeltaSeconds());
+	// Позиция героя приходит из реплицированного GameState (на клиенте — через OnRep).
+	float HeroX = PC->HeroX;
+	float HeroY = PC->HeroY;
+	if (const AEyesoreGameState* GS = GetWorld()->GetGameState<AEyesoreGameState>())
+	{
+		HeroX = GS->HeroPosition.X;
+		HeroY = GS->HeroPosition.Y;
+	}
 	Scale = FMath::Min(Canvas->SizeX / 960.f, Canvas->SizeY / 540.f);
 	Offset = FVector2D((Canvas->SizeX - 960.f * Scale) * .5f, (Canvas->SizeY - 540.f * Scale) * .5f);
 	DrawRect(FLinearColor::Black, 0, 0, Canvas->SizeX, Canvas->SizeY);
@@ -911,8 +1086,10 @@ void AMetroDemoHUD::DrawHUD()
 		if (E.Health <= 0 && E.Clock < .40f)
 			Image(TEXT("Blood"), E.X - 55, E.Y - 100, 110, 110, FMath::Min(3, FMath::FloorToInt(E.Clock * 10.f)), 4, !E.bRight);
 	}
-	for (const FMetroProjectile& Shot : PC->Projectiles)
+	for (int32 I = 0; I < PC->ProjectilePoolSize; ++I)
 	{
+		const FMetroProjectile& Shot = PC->ProjectilePool[I];
+		if (Shot.Life <= 0.f) continue;
 		Rect(Shot.X - 8.f, Shot.Y - 2.f, 16.f, 4.f, Gold);
 		Rect(Shot.X - (Shot.Velocity > 0.f ? 15.f : -7.f), Shot.Y - 1.f, 8.f, 2.f, White);
 	}
@@ -922,17 +1099,17 @@ void AMetroDemoHUD::DrawHUD()
 		const bool Attack = Phase == EMetroPhase::Fight && PC->AttackTime > 0.f;
 		const bool Dash = Phase == EMetroPhase::Fight && PC->DashTime > 0.f;
 		const FName Sheet = Dash ? TEXT("HeroDash") : Attack ? TEXT("HeroAttack")
-			: Dead || (PC->HeroY < FloorY - 12.f && Phase == EMetroPhase::Fight) ? TEXT("HeroFall")
+			: Dead || (HeroY < FloorY - 12.f && Phase == EMetroPhase::Fight) ? TEXT("HeroFall")
 			: PC->bMoving ? TEXT("HeroWalk") : TEXT("HeroIdle");
 		const float SpriteScale = Phase == EMetroPhase::ExitTrain ? FMath::Lerp(.72f, 1.f, FMath::Clamp((PC->Time - .9f) / .4f, 0.f, 1.f)) : 1.f;
-		if (Dead) HeroDeath(PC->HeroX, PC->HeroY, PC->Time, PC->bFacingRight);
-		else Character(Sheet, PC->HeroX, PC->HeroY, Dash ? DashDuration - PC->DashTime : Attack ? SlashDuration - PC->AttackTime : PC->bMoving ? PC->WalkClock : PC->TotalTime,
+		if (Dead) HeroDeath(HeroX, HeroY, PC->Time, PC->bFacingRight);
+		else Character(Sheet, HeroX, HeroY, Dash ? DashDuration - PC->DashTime : Attack ? SlashDuration - PC->AttackTime : PC->bMoving ? PC->WalkClock : PC->TotalTime,
 			Sheet == TEXT("HeroFall") ? 4 : 6, PC->bFacingRight, false, SpriteScale, Dash ? DashDuration : Attack ? SlashDuration : 0.f);
 		if (Attack && PC->bStrikeHit)
-			Image(TEXT("Sparks"), PC->HeroX + (PC->bFacingRight ? 14.f : -94.f), PC->HeroY - 102, 80, 80,
+			Image(TEXT("Sparks"), HeroX + (PC->bFacingRight ? 14.f : -94.f), HeroY - 102, 80, 80,
 				FMath::Min(3, FMath::FloorToInt((SlashDuration - PC->AttackTime) * 12.f)), 4, !PC->bFacingRight);
-		if (PC->bMoving && !Attack && PC->HeroY >= FloorY && Phase != EMetroPhase::ExitTrain)
-			Image(TEXT("Smoke"), PC->HeroX - 40, PC->HeroY - 45, 80, 48, FMath::FloorToInt(PC->WalkClock * 10.f) % 4, 4);
+		if (PC->bMoving && !Attack && HeroY >= FloorY && Phase != EMetroPhase::ExitTrain)
+			Image(TEXT("Smoke"), HeroX - 40, HeroY - 45, 80, 48, FMath::FloorToInt(PC->WalkClock * 10.f) % 4, 4);
 	}
 	Offset = ScreenOffset;
 	if (Phase == EMetroPhase::Arrival)
@@ -940,7 +1117,8 @@ void AMetroDemoHUD::DrawHUD()
 	if (Phase == EMetroPhase::EnemiesEnter || Phase == EMetroPhase::Fight)
 	{
 		Rect(25, 22, 188, 41, Dark);
-		for (int32 I = 0; I < 4; ++I) Rect(36 + I * 37, 34, 30, 13, I < PC->Health ? Cyan : FLinearColor(.20f,.22f,.30f));
+		for (int32 I = 0; I < CachedMaxHealth; ++I) Rect(36 + I * 37, 34, 30, 13, I < CachedHealth ? Cyan : FLinearColor(.20f,.22f,.30f));
+		Label(FString::Printf(TEXT("POOL %d / %d"), PC->ActiveProjectiles, PC->ProjectilePoolSize), 820, 25, .6f, White);
 		int32 Remaining = 0;
 		for (const FMetroEnemy& E : PC->Enemies) if (!E.bGuard && E.Health > 0) ++Remaining;
 		Label(PC->Wave == 3 && Remaining == 0 ? TEXT("EXIT CLEAR")
@@ -955,4 +1133,6 @@ void AMetroDemoHUD::DrawHUD()
 			Label(Phase == EMetroPhase::Won ? TEXT("THANK YOU FOR PLAYING") : TEXT("THE SIMULATION RESTARTS"), 480, 213, 1.08f, White, true);
 		if (Phase == EMetroPhase::Won) Button(TEXT("MAIN MENU"), 355, 335, 250, PC->Mouse);
 	}
+	if (DamageFlash > 0.f)
+		Rect(0, 0, 960, 540, FLinearColor(.6f, 0.f, 0.f, DamageFlash * .6f));
 }
