@@ -6,6 +6,19 @@ A short cyberpunk action demo built in Unreal Engine 5.8.2.
 
 **Controls:** A/D — move · Space — jump · J — strike · Shift/K — dash · N — network sync · Esc — menu.
 
+## Питч
+
+**Питч (30 сек):** «EYESORE — киберпанк-экшен в метро на Unreal Engine 5.8 (C++,
+Paper2D): три волны врагов, катана и рывок. Уникальность: у врага State-машина
+(Idle / Chase / Attack / Dead), снаряды переиспользуются через пул на 32 штуки, а
+здоровье и позиция реплицируются на клиентов. Статус: Linux Shipping-билд 0.4.0.»
+
+**Core loop:** «двигайся → бей (J) → уклоняйся рывком (Shift/K) → переживи волну →
+дойди до финальной сцены».
+
+**USP:** State-машина врага, Object Pool снарядов и сетевая репликация
+(`ReplicatedUsing` + `DOREPLIFETIME`).
+
 ## Multiplayer / replication
 
 `AEyesoreGameState` replicates hero health and position (`ReplicatedUsing` + `DOREPLIFETIME`);
